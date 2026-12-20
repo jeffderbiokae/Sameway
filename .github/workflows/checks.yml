@@ -42,3 +42,67 @@ jobs:
 
       - name: Known security problems in packages (high or critical)
         run: npm audit --audit-level=high
+
+  # Builds an empty database, applies every migration in supabase/migrations,
+  # and runs the security tests in supabase/tests against it.
+  # It runs twice: once like a new Supabase project (no default rights), and
+  # once like an older project that grants every right by default.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        old_default_grants: ['0', '1']
+    name: database (old default grants = ${{ matrix.old_default_grants }})
+    services:
+      postgres:
+        # Supabase runs PostgreSQL 17 (see supabase/config.jsonc).
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      OLD_DEFAULT_GRANTS: ${{ matrix.old_default_grants }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Database security tests
+        run: npm run test:db
+
+  # Looks through the code and its whole history for passwords and keys that
+  # were committed by mistake.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Lets the scan leave a comment on a pull request if it finds something.
+      pull-requests: write
+    steps:
+      - name: Get the code (full history)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Scan for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

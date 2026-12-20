@@ -8,7 +8,9 @@ The build plan, stage by stage: https://claude.ai/artifact/VCR4oSnReaqv5M997uBG9
 
 ## Status
 
-Stage 1 of 10: foundation. The app opens and shows a welcome screen. Nothing else works yet.
+Stage 2 of 10: database and security rules. The app still shows only a welcome screen. Behind it, the database for people, cars, regular rides, one-off rides and bookings is ready and tested, with rules for who can see and change what.
+
+To make the real database, follow [docs/supabase-setup.md](docs/supabase-setup.md) once.
 
 The app is built for Android first. Testing in Expo Go also works on an iPhone.
 
@@ -65,14 +67,22 @@ Every change must pass these before it is merged. GitHub runs them by itself on 
 | `npm run lint`      | Common mistakes and code style (ESLint and Prettier) |
 | `npm test`          | The tests in `__tests__/` pass (Jest)                |
 | `npm run check`     | All three of the above                               |
+| `npm run test:db`   | The database security tests in `supabase/tests/`     |
+
+GitHub also checks that no passwords or keys were committed by mistake.
 
 ## Where things are
 
-| Folder or file                 | What it holds                                         |
-| ------------------------------ | ----------------------------------------------------- |
-| `src/app/`                     | The screens. Each file is one screen.                 |
-| `src/theme/`                   | Colours, text sizes and spacing shared by all screens |
-| `__tests__/`                   | Automatic tests                                       |
-| `app.json`                     | App name, icon and Android settings                   |
-| `.github/workflows/checks.yml` | The checks GitHub runs on every pull request          |
-| `AGENTS.md`                    | Notes for AI coding assistants working on this code   |
+| Folder or file                          | What it holds                                         |
+| --------------------------------------- | ----------------------------------------------------- |
+| `src/app/`                              | The screens. Each file is one screen.                 |
+| `src/theme/`                            | Colours, text sizes and spacing shared by all screens |
+| `__tests__/`                            | Automatic tests for the app                           |
+| `supabase/migrations/`                  | Every change to the database, in order                |
+| `supabase/tests/`                       | Automatic tests for the database security rules       |
+| `docs/`                                 | How the database works, security rules, setup steps   |
+| `.env.example`                          | The settings the app needs, with no real values       |
+| `app.json`                              | App name, icon and Android settings                   |
+| `.github/workflows/checks.yml`          | The checks GitHub runs on every pull request          |
+| `.github/workflows/deploy-database.yml` | Sends database changes to Supabase (started by hand)  |
+| `AGENTS.md`                             | Notes for AI coding assistants working on this code   |

@@ -3,3 +3,5 @@ coverage
 .expo
 dist
 package-lock.json
+supabase/config.jsonc
+supabase/.temp/
