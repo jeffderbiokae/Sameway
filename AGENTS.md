@@ -39,3 +39,11 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Database (Supabase)
+
+- Every database change is a new file in `supabase/migrations/` named `YYYYMMDDHHMMSS_description.sql`. Never edit a migration that has been merged to main; add a new one.
+- Every new table needs row-level security, explicit `revoke all ... from anon, authenticated`, then the narrowest grants and policies. `supabase/tests/schema-guards.test.mjs` fails otherwise.
+- Security definer functions go in the `private` schema unless the app must call them, and always `set search_path = ''`.
+- Bookings change only through the functions in `20261220000300_booking_functions.sql`, which lock the ride row first.
+- Run `npm run test:db` (needs a local PostgreSQL, see `supabase/tests/support/db.mjs`). See `docs/database.md` and `docs/security.md`.
