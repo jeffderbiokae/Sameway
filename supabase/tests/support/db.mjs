@@ -31,23 +31,23 @@ export async function createTestDatabase() {
   const dbName = `sameway_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
-  await admin.query(`create database ${dbName}`);
-  await admin.end();
+  try {
+    // Roles are shared by the whole server, and test files run at the same
+    // time, so only one may create them at once. Advisory locks only cover
+    // one database, so this runs in the admin database every file shares.
+    await admin.query('select pg_advisory_lock(7310)');
+    await admin.query(await readSql(path.join(here, 'roles.sql')));
+    await admin.query('select pg_advisory_unlock(7310)');
+    await admin.query(`create database ${dbName}`);
+  } finally {
+    await admin.end();
+  }
 
   const url = new URL(ADMIN_URL);
   url.pathname = `/${dbName}`;
   const pool = new pg.Pool({ connectionString: url.toString(), max: 10 });
 
-  // Roles are shared by every database on the server. Test files run at the
-  // same time, so only one of them may create the roles at once.
-  const setup = await pool.connect();
-  try {
-    await setup.query('select pg_advisory_lock(7310)');
-    await setup.query(await readSql(path.join(here, 'supabase-stub.sql')));
-  } finally {
-    await setup.query('select pg_advisory_unlock(7310)');
-    setup.release();
-  }
+  await pool.query(await readSql(path.join(here, 'supabase-stub.sql')));
   if (OLD_DEFAULT_GRANTS) {
     await pool.query(await readSql(path.join(here, 'old-default-grants.sql')));
   }
