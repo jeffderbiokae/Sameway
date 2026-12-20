@@ -226,9 +226,20 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- Regular rides and locking
+--
+-- join_ride_plan, leave_ride_plan, materialise_ride_plans and a driver's
+-- own changes to a plan all lock the plan row first. So for any one plan
+-- they run one after the other, and none of them can miss what another has
+-- just done.
+-- ---------------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------------
 -- join_ride_plan: a rider takes a regular seat on a driver's regular ride,
--- on some or all of its days. Rides already made for the coming days are
--- booked straight away where seats are free.
+-- on some or all of its days. The rider also gets a seat on every ride
+-- already made for those days. If any of those rides is full, nothing is
+-- booked and the call fails, so a regular rider always has every seat they
+-- were promised.
 -- ---------------------------------------------------------------------------
 
 create function public.join_ride_plan(
@@ -250,12 +261,13 @@ declare
 begin
   perform private.check_seat_count(p_seats);
 
-  -- Lock the plan so two riders cannot both take its last regular seat.
   select * into v_plan from public.ride_plans where id = p_plan_id for update;
   if not found then
     raise exception 'Regular ride not found' using errcode = 'P0002';
   end if;
-  if v_plan.status <> 'active' then
+  if v_plan.status <> 'active'
+    or (v_plan.ends_on is not null and v_plan.ends_on < (now() at time zone 'Africa/Accra')::date)
+  then
     raise exception 'This regular ride is not taking new riders' using errcode = 'SW001';
   end if;
   if v_plan.driver_id = v_uid then
@@ -299,17 +311,21 @@ begin
       and status = 'scheduled'
       and departs_at > now()
       and extract(isodow from departs_at at time zone 'Africa/Accra')::smallint = any (v_days)
-    order by departs_at
+    order by departs_at, id
     for update
   loop
-    if v_ride.seats_booked + p_seats <= v_ride.seats_offered
-      and not exists (
-        select 1 from public.bookings
-        where ride_id = v_ride.id and rider_id = v_uid and status = 'confirmed'
-      )
-    then
-      perform private.add_booking(v_ride.id, v_uid, p_seats, v_standing.id, null);
+    -- A one-off booking on this ride already: keep it.
+    continue when exists (
+      select 1 from public.bookings
+      where ride_id = v_ride.id and rider_id = v_uid and status = 'confirmed'
+    );
+    if v_ride.seats_booked + p_seats > v_ride.seats_offered then
+      -- Undoes the standing booking and any seats booked above.
+      raise exception 'Not enough seats left on the ride of %',
+        to_char(v_ride.departs_at at time zone 'Africa/Accra', 'Dy DD Mon')
+        using errcode = 'SW002';
     end if;
+    perform private.add_booking(v_ride.id, v_uid, p_seats, v_standing.id, null);
   end loop;
 
   return v_standing;
@@ -329,29 +345,25 @@ set search_path = ''
 as $$
 declare
   v_uid uuid := private.require_user();
+  v_plan_id uuid;
   v_standing public.standing_bookings;
 begin
+  select plan_id into v_plan_id
+  from public.standing_bookings
+  where id = p_standing_booking_id and rider_id = v_uid;
+  if not found then
+    raise exception 'Regular booking not found' using errcode = 'P0002';
+  end if;
+
+  perform 1 from public.ride_plans where id = v_plan_id for update;
   select * into v_standing
   from public.standing_bookings
   where id = p_standing_booking_id
   for update;
-  if not found or v_standing.rider_id <> v_uid then
-    raise exception 'Regular booking not found' using errcode = 'P0002';
-  end if;
+
   if v_standing.status = 'ended' then
     return v_standing;
   end if;
-
-  -- Lock the affected rides first, in a fixed order, as book_seat does.
-  perform 1
-  from public.rides r
-  where r.id in (
-    select b.ride_id from public.bookings b
-    where b.standing_booking_id = p_standing_booking_id and b.status = 'confirmed'
-  )
-    and r.departs_at > now()
-  order by r.id
-  for update;
 
   update public.bookings b
   set status = 'cancelled_by_rider', cancelled_at = now()
@@ -385,7 +397,10 @@ set search_path = ''
 as $$
 declare
   v_today date := (now() at time zone 'Africa/Accra')::date;
-  v_item record;
+  v_plan_id uuid;
+  v_plan public.ride_plans;
+  v_car_seats smallint;
+  v_day date;
   v_departs timestamptz;
   v_ride_id uuid;
   v_standing public.standing_bookings;
@@ -395,60 +410,136 @@ begin
     raise exception 'p_days must be 1 to 31' using errcode = '22023';
   end if;
 
-  for v_item in
-    select
-      p.*,
-      day::date as ride_date,
-      least(p.seats_offered, v.passenger_seats) as seats_now
-    from public.ride_plans p
-    join public.vehicles v on v.id = p.vehicle_id
-    cross join generate_series(v_today, v_today + (p_days - 1), interval '1 day') as day
-    where p.status = 'active'
-      and day::date >= p.starts_on
-      and (p.ends_on is null or day::date <= p.ends_on)
-      and extract(isodow from day)::smallint = any (p.weekdays)
-    order by p.id, day
+  for v_plan_id in
+    select id from public.ride_plans where status = 'active' order by id
   loop
-    v_departs := (v_item.ride_date + v_item.departure_time) at time zone 'Africa/Accra';
-    continue when v_departs <= now();
+    -- Lock the plan and read it again: it may have changed since the list
+    -- above was made.
+    select * into v_plan from public.ride_plans where id = v_plan_id for update;
+    continue when v_plan.status <> 'active';
 
-    v_ride_id := null;
-    insert into public.rides (
-      driver_id, vehicle_id, plan_id,
-      origin_name, origin_lat, origin_lng,
-      destination_name, destination_lat, destination_lng,
-      departs_at, seats_offered, price_per_seat_pesewas
-    )
-    values (
-      v_item.driver_id, v_item.vehicle_id, v_item.id,
-      v_item.origin_name, v_item.origin_lat, v_item.origin_lng,
-      v_item.destination_name, v_item.destination_lat, v_item.destination_lng,
-      v_departs, v_item.seats_now, v_item.price_per_seat_pesewas
-    )
-    on conflict on constraint rides_one_per_plan_departure do nothing
-    returning id into v_ride_id;
+    select passenger_seats into v_car_seats from public.vehicles where id = v_plan.vehicle_id;
 
-    continue when v_ride_id is null;
-    v_created := v_created + 1;
-
-    -- Regular riders for this weekday, first come first served.
-    for v_standing in
-      select * from public.standing_bookings
-      where plan_id = v_item.id
-        and status = 'active'
-        and extract(isodow from v_item.ride_date)::smallint = any (weekdays)
-      order by created_at, id
+    for v_day in
+      select day::date
+      from generate_series(v_today, v_today + (p_days - 1), interval '1 day') as day
+      where day::date >= v_plan.starts_on
+        and (v_plan.ends_on is null or day::date <= v_plan.ends_on)
+        and extract(isodow from day)::smallint = any (v_plan.weekdays)
+      order by day
     loop
-      if exists (
-        select 1 from public.rides
-        where id = v_ride_id and seats_booked + v_standing.seats <= seats_offered
-      ) then
-        perform private.add_booking(v_ride_id, v_standing.rider_id, v_standing.seats, v_standing.id, null);
-      end if;
+      v_departs := (v_day + v_plan.departure_time) at time zone 'Africa/Accra';
+      continue when v_departs <= now();
+
+      v_ride_id := null;
+      insert into public.rides (
+        driver_id, vehicle_id, plan_id,
+        origin_name, origin_lat, origin_lng,
+        destination_name, destination_lat, destination_lng,
+        departs_at, seats_offered, price_per_seat_pesewas
+      )
+      values (
+        v_plan.driver_id, v_plan.vehicle_id, v_plan.id,
+        v_plan.origin_name, v_plan.origin_lat, v_plan.origin_lng,
+        v_plan.destination_name, v_plan.destination_lat, v_plan.destination_lng,
+        v_departs, least(v_plan.seats_offered, v_car_seats), v_plan.price_per_seat_pesewas
+      )
+      on conflict on constraint rides_one_per_plan_departure do nothing
+      returning id into v_ride_id;
+
+      continue when v_ride_id is null;
+      v_created := v_created + 1;
+
+      -- Regular riders for this weekday, first come first served. Their
+      -- seats fit because join_ride_plan and the plan rules check it.
+      for v_standing in
+        select * from public.standing_bookings
+        where plan_id = v_plan.id
+          and status = 'active'
+          and extract(isodow from v_day)::smallint = any (weekdays)
+        order by created_at, id
+      loop
+        if exists (
+          select 1 from public.rides
+          where id = v_ride_id and seats_booked + v_standing.seats <= seats_offered
+        ) then
+          perform private.add_booking(v_ride_id, v_standing.rider_id, v_standing.seats, v_standing.id, null);
+        end if;
+      end loop;
     end loop;
   end loop;
 
   return v_created;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Exact start and end points. Other users see only rounded points (about
+-- 1 km). The driver and riders with a seat get the exact ones from these.
+-- Anyone else gets "not found".
+-- ---------------------------------------------------------------------------
+
+create function public.get_ride_points(p_ride_id uuid)
+returns table (
+  origin_lat numeric,
+  origin_lng numeric,
+  destination_lat numeric,
+  destination_lng numeric
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := private.require_user();
+begin
+  return query
+  select r.origin_lat, r.origin_lng, r.destination_lat, r.destination_lng
+  from public.rides r
+  where r.id = p_ride_id
+    and (
+      r.driver_id = v_uid
+      or exists (
+        select 1 from public.bookings b
+        where b.ride_id = r.id and b.rider_id = v_uid and b.status = 'confirmed'
+      )
+    );
+  if not found then
+    raise exception 'Ride not found' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+create function public.get_plan_points(p_plan_id uuid)
+returns table (
+  origin_lat numeric,
+  origin_lng numeric,
+  destination_lat numeric,
+  destination_lng numeric
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := private.require_user();
+begin
+  return query
+  select p.origin_lat, p.origin_lng, p.destination_lat, p.destination_lng
+  from public.ride_plans p
+  where p.id = p_plan_id
+    and (
+      p.driver_id = v_uid
+      or exists (
+        select 1 from public.standing_bookings s
+        where s.plan_id = p.id and s.rider_id = v_uid and s.status = 'active'
+      )
+    );
+  if not found then
+    raise exception 'Regular ride not found' using errcode = 'P0002';
+  end if;
 end;
 $$;
 
@@ -474,7 +565,9 @@ grant execute on function
   public.cancel_booking(uuid),
   public.cancel_ride(uuid),
   public.join_ride_plan(uuid, smallint, smallint[]),
-  public.leave_ride_plan(uuid)
+  public.leave_ride_plan(uuid),
+  public.get_ride_points(uuid),
+  public.get_plan_points(uuid)
 to authenticated;
 
 grant execute on function public.materialise_ride_plans(integer) to service_role;

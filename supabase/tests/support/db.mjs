@@ -151,7 +151,7 @@ export async function postRide(db, driver, { inMinutes = 120, seats = 3, price =
        destination_name, destination_lat, destination_lng, departs_at, seats_offered,
        price_per_seat_pesewas)
      values ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(mins => $9), $10, $11)
-     returning *`,
+     returning id, departs_at, seats_offered, seats_booked`,
     [
       driver.id,
       driver.vehicleId,

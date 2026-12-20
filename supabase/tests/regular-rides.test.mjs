@@ -32,7 +32,7 @@ async function createPlan(db_, driver, { seats = 3, weekdays = ALL_DAYS } = {}) 
        seats_offered, price_per_seat_pesewas, starts_on)
      values ($1, $2, $3, $4, $5, $6, $7, $8, '06:30', $9::smallint[], $10, 1200,
        (now() at time zone 'Africa/Accra')::date + 1)
-     returning *`,
+     returning id, weekdays, seats_offered, status`,
     [
       driver.id,
       driver.vehicleId,
@@ -226,6 +226,160 @@ test('drivers cannot change the route or price of a plan after making it', async
       'update public.ride_plans set price_per_seat_pesewas = 9000 where id = $1',
       [plan.id],
     ),
+    '42501',
+  );
+});
+
+test('joining fails, and books nothing, if a ride already made is full', async () => {
+  const driver = await createDriver(db);
+  const plan = await createPlan(db, driver, { seats: 2 });
+  await materialise(3);
+  const [firstRide] = await ridesOf(plan.id);
+  await db.as(
+    'authenticated',
+    await db.createUser(),
+    'select public.book_seat($1, 2::smallint, null)',
+    [firstRide.id],
+  );
+  const rider = await db.createUser();
+  await expectError(join(rider, plan.id), 'SW002');
+  const { rows } = await db.admin(
+    `select (select count(*) from public.standing_bookings where rider_id = $1)::int as standing,
+            (select count(*) from public.bookings where rider_id = $1)::int as bookings`,
+    [rider],
+  );
+  assert.deepEqual(rows[0], { standing: 0, bookings: 0 });
+});
+
+test('a driver cannot cut plan seats below what regular riders hold', async () => {
+  const driver = await createDriver(db);
+  const plan = await createPlan(db, driver, { seats: 3 });
+  await join(await db.createUser(), plan.id, 2);
+  await expectError(
+    db.as(
+      'authenticated',
+      driver.id,
+      'update public.ride_plans set seats_offered = 1 where id = $1',
+      [plan.id],
+    ),
+    '23514',
+  );
+});
+
+test('a driver cannot cut car seats below what rides and plans offer', async () => {
+  const driver = await createDriver(db, { seats: 4 });
+  await createPlan(db, driver, { seats: 4 });
+  await expectError(
+    db.as(
+      'authenticated',
+      driver.id,
+      'update public.vehicles set passenger_seats = 2 where id = $1',
+      [driver.vehicleId],
+    ),
+    '23514',
+  );
+});
+
+test('pausing a plan cancels its coming rides and their seats', async () => {
+  const driver = await createDriver(db);
+  const plan = await createPlan(db, driver);
+  await materialise(3);
+  const rider = await db.createUser();
+  const standing = await join(rider, plan.id);
+  await db.as(
+    'authenticated',
+    driver.id,
+    `update public.ride_plans set status = 'paused' where id = $1`,
+    [plan.id],
+  );
+  const rides = await ridesOf(plan.id);
+  assert.deepEqual(
+    rides.map((r) => [r.status, r.seats_booked]),
+    [
+      ['cancelled', 0],
+      ['cancelled', 0],
+    ],
+  );
+  // The rider keeps their regular seat for when the plan starts again.
+  const { rows } = await db.admin('select status from public.standing_bookings where id = $1', [
+    standing.id,
+  ]);
+  assert.equal(rows[0].status, 'active');
+});
+
+test('ending a plan ends every regular seat, and it cannot be restarted', async () => {
+  const driver = await createDriver(db);
+  const plan = await createPlan(db, driver);
+  const standing = await join(await db.createUser(), plan.id);
+  await db.as(
+    'authenticated',
+    driver.id,
+    `update public.ride_plans set status = 'ended' where id = $1`,
+    [plan.id],
+  );
+  const { rows } = await db.admin('select status from public.standing_bookings where id = $1', [
+    standing.id,
+  ]);
+  assert.equal(rows[0].status, 'ended');
+  await expectError(
+    db.as(
+      'authenticated',
+      driver.id,
+      `update public.ride_plans set status = 'active' where id = $1`,
+      [plan.id],
+    ),
+    '23514',
+  );
+});
+
+test('exact start and end points are only for the driver and riders with a seat', async () => {
+  const driver = await createDriver(db);
+  const plan = await createPlan(db, driver);
+  const stranger = await db.createUser();
+  const rider = await db.createUser();
+
+  // Rounded points are open to anyone signed in; exact ones are not.
+  const { rows } = await db.as(
+    'authenticated',
+    stranger,
+    'select origin_area_lat, origin_area_lng from public.ride_plans where id = $1',
+    [plan.id],
+  );
+  assert.deepEqual(rows, [{ origin_area_lat: '5.68', origin_area_lng: '-0.17' }]);
+  await expectError(
+    db.as('authenticated', stranger, 'select origin_lat from public.ride_plans where id = $1', [
+      plan.id,
+    ]),
+    '42501',
+  );
+  await expectError(
+    db.as('authenticated', stranger, 'select * from public.get_plan_points($1)', [plan.id]),
+    'P0002',
+  );
+
+  await join(rider, plan.id);
+  const points = await db.as('authenticated', rider, 'select * from public.get_plan_points($1)', [
+    plan.id,
+  ]);
+  assert.equal(points.rows[0].origin_lat, '5.683700');
+
+  await materialise(3);
+  const [ride] = await ridesOf(plan.id);
+  const ridePoints = await db.as(
+    'authenticated',
+    rider,
+    'select * from public.get_ride_points($1)',
+    [ride.id],
+  );
+  assert.equal(ridePoints.rows[0].destination_lng, '-0.217400');
+  await expectError(
+    db.as('authenticated', stranger, 'select * from public.get_ride_points($1)', [ride.id]),
+    'P0002',
+  );
+  await expectError(
+    db.as('authenticated', stranger, 'select origin_lat from public.rides where id = $1', [
+      ride.id,
+    ]),
     '42501',
   );
 });

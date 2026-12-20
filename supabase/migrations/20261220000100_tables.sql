@@ -123,6 +123,12 @@ create table public.ride_plans (
   destination_name text not null check (char_length(destination_name) between 2 and 100),
   destination_lat numeric(8, 6) not null check (destination_lat between -90 and 90),
   destination_lng numeric(9, 6) not null check (destination_lng between -180 and 180),
+  -- Rounded to about 1 km. Anyone signed in can read these; the exact points
+  -- above are only for the driver and their booked riders (see part 2).
+  origin_area_lat numeric(5, 2) generated always as (round(origin_lat, 2)) stored,
+  origin_area_lng numeric(5, 2) generated always as (round(origin_lng, 2)) stored,
+  destination_area_lat numeric(5, 2) generated always as (round(destination_lat, 2)) stored,
+  destination_area_lng numeric(5, 2) generated always as (round(destination_lng, 2)) stored,
   -- Accra local time.
   departure_time time not null,
   -- 1 = Monday ... 7 = Sunday.
@@ -161,6 +167,12 @@ create table public.rides (
   destination_name text not null check (char_length(destination_name) between 2 and 100),
   destination_lat numeric(8, 6) not null check (destination_lat between -90 and 90),
   destination_lng numeric(9, 6) not null check (destination_lng between -180 and 180),
+  -- Rounded to about 1 km. Anyone signed in can read these; the exact points
+  -- above are only for the driver and their booked riders (see part 2).
+  origin_area_lat numeric(5, 2) generated always as (round(origin_lat, 2)) stored,
+  origin_area_lng numeric(5, 2) generated always as (round(origin_lng, 2)) stored,
+  destination_area_lat numeric(5, 2) generated always as (round(destination_lat, 2)) stored,
+  destination_area_lng numeric(5, 2) generated always as (round(destination_lng, 2)) stored,
   departs_at timestamptz not null,
   seats_offered smallint not null check (seats_offered between 1 and 8),
   -- Kept up to date by a trigger on bookings. Nobody writes it directly.
@@ -211,6 +223,34 @@ create trigger rides_seats_fit_vehicle
 before insert or update of seats_offered, vehicle_id on public.rides
 for each row execute function private.check_seats_fit_vehicle();
 
+-- A car's seats cannot be cut below what its open rides and plans offer.
+create function private.check_vehicle_seats_cover_offers()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_needed smallint;
+begin
+  select greatest(
+    (select max(seats_offered) from public.rides
+     where vehicle_id = new.id and status = 'scheduled' and departs_at > now()),
+    (select max(seats_offered) from public.ride_plans
+     where vehicle_id = new.id and status <> 'ended')
+  ) into v_needed;
+  if new.passenger_seats < v_needed then
+    raise exception 'Rides or regular rides offer % seats in this car', v_needed
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger vehicles_seats_cover_offers
+before update of passenger_seats on public.vehicles
+for each row execute function private.check_vehicle_seats_cover_offers();
+
 -- ---------------------------------------------------------------------------
 -- Standing bookings (a rider's regular seat on a ride plan, for example a
 -- student who rides with the same driver to school every weekday)
@@ -238,6 +278,86 @@ create index standing_bookings_rider_id_idx on public.standing_bookings (rider_i
 create trigger standing_bookings_set_updated_at
 before update on public.standing_bookings
 for each row execute function private.set_updated_at();
+
+-- Rules for changing a regular ride, checked whenever a driver edits one:
+--   - an ended plan stays ended;
+--   - seats cannot drop below what regular riders already hold on any day.
+create function private.check_plan_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_needed integer;
+begin
+  if old.status = 'ended' and new.status <> 'ended' then
+    raise exception 'An ended regular ride cannot be restarted. Make a new one.'
+      using errcode = 'check_violation';
+  end if;
+
+  select max(day_total) into v_needed
+  from (
+    select sum(s.seats) as day_total
+    from public.standing_bookings s
+    cross join lateral unnest(s.weekdays) as d
+    where s.plan_id = new.id and s.status = 'active'
+    group by d
+  ) as totals;
+  if new.seats_offered < v_needed then
+    raise exception 'Regular riders already hold % seats on this ride', v_needed
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger ride_plans_check_changes
+before update on public.ride_plans
+for each row execute function private.check_plan_changes();
+
+-- When a driver pauses or ends a regular ride, its rides that have not left
+-- yet are cancelled, so no rider waits for a car that is not coming. Ending
+-- it also ends every rider's regular seat.
+create function private.apply_plan_status_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status = old.status then
+    return null;
+  end if;
+
+  if new.status in ('paused', 'ended') then
+    update public.bookings b
+    set status = 'cancelled_by_driver', cancelled_at = now()
+    from public.rides r
+    where b.ride_id = r.id
+      and r.plan_id = new.id
+      and r.status = 'scheduled'
+      and r.departs_at > now()
+      and b.status = 'confirmed';
+
+    update public.rides
+    set status = 'cancelled'
+    where plan_id = new.id and status = 'scheduled' and departs_at > now();
+  end if;
+
+  if new.status = 'ended' then
+    update public.standing_bookings
+    set status = 'ended'
+    where plan_id = new.id and status = 'active';
+  end if;
+
+  return null;
+end;
+$$;
+
+create trigger ride_plans_apply_status_change
+after update of status on public.ride_plans
+for each row execute function private.apply_plan_status_change();
 
 -- ---------------------------------------------------------------------------
 -- Bookings (seats on one ride)

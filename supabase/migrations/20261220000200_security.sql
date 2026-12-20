@@ -160,6 +160,7 @@ as $$
       from public.standing_bookings s
       join public.ride_plans p on p.id = s.plan_id
       where s.status = 'active'
+        and p.status <> 'ended'
         and (
           (p.driver_id = (select id from me) and s.rider_id = p_profile_id)
           or (s.rider_id = (select id from me) and p.driver_id = p_profile_id)
@@ -265,7 +266,18 @@ using (owner_id = (select auth.uid()));
 -- ride_plans
 -- ---------------------------------------------------------------------------
 
-grant select on public.ride_plans to authenticated;
+-- Every column except the exact start and end points. Those are often a
+-- driver's home and workplace, so other users get them rounded to about 1 km
+-- (the *_area_* columns). The driver and their riders get the exact points
+-- from public.get_plan_points(). This means the app must list the columns
+-- it wants; "select *" is refused.
+grant select (
+  id, driver_id, vehicle_id,
+  origin_name, origin_area_lat, origin_area_lng,
+  destination_name, destination_area_lat, destination_area_lng,
+  departure_time, weekdays, seats_offered, price_per_seat_pesewas,
+  starts_on, ends_on, status, created_at, updated_at
+) on public.ride_plans to authenticated;
 grant insert (
   driver_id, vehicle_id,
   origin_name, origin_lat, origin_lng,
@@ -273,9 +285,10 @@ grant insert (
   departure_time, weekdays, seats_offered, price_per_seat_pesewas,
   starts_on, ends_on
 ) on public.ride_plans to authenticated;
--- Route, time and price are fixed once riders may have joined. To change
--- them, a driver ends the plan and makes a new one.
-grant update (status, seats_offered, ends_on) on public.ride_plans to authenticated;
+-- Route, time, price and dates are fixed once riders may have joined. To
+-- change them, a driver ends the plan and makes a new one. Pausing or ending
+-- a plan cancels its coming rides (see part 1).
+grant update (status, seats_offered) on public.ride_plans to authenticated;
 
 create policy "Ride plans: read active, own or joined"
 on public.ride_plans for select
@@ -301,7 +314,14 @@ with check (driver_id = (select auth.uid()));
 -- rides
 -- ---------------------------------------------------------------------------
 
-grant select on public.rides to authenticated;
+-- Same as ride_plans: exact points only through public.get_ride_points().
+grant select (
+  id, driver_id, vehicle_id,
+  origin_name, origin_area_lat, origin_area_lng,
+  destination_name, destination_area_lat, destination_area_lng,
+  plan_id, departs_at, seats_offered, seats_booked, price_per_seat_pesewas,
+  status, created_at, updated_at
+) on public.rides to authenticated;
 grant insert (
   driver_id, vehicle_id,
   origin_name, origin_lat, origin_lng,

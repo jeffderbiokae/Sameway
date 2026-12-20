@@ -20,6 +20,12 @@ new file.
 Phone numbers stay in Supabase's own sign-in table (`auth.users`). They are
 not copied into `profiles`, so no other user can read them.
 
+Start and end points are stored exactly, but other users only see them
+rounded to about 1 km (the `*_area_*` columns), because a commute often
+starts at the driver's home. The driver and riders with a seat get the exact
+points from `get_ride_points` and `get_plan_points`. The app must name the
+columns it reads: `select *` on `rides` or `ride_plans` is refused.
+
 Prices are whole pesewas (1 cedi = 100 pesewas). Times are stored with their
 time zone. Regular rides use Accra time (UTC+0, no summer time).
 
@@ -39,6 +45,15 @@ the main case.
    stage 4.
 4. A rider can still cancel a single day with `cancel_booking`, or stop
    altogether with `leave_ride_plan`.
+5. A driver can pause a plan (its coming rides are cancelled, regular riders
+   keep their place) or end it (its coming rides are cancelled and every
+   regular seat ends). An ended plan cannot be restarted. A driver cannot cut
+   seats below what regular riders hold, or cut a car's seats below what its
+   rides offer.
+
+If a rider joins a plan and one of the rides already made for their days is
+full, the join fails and nothing is booked. A regular rider always has a
+seat on every ride made for their days.
 
 One-off rides skip steps 1 to 3: the driver posts a ride and riders book it
 with `book_seat`.

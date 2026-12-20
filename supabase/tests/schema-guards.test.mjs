@@ -50,7 +50,15 @@ test('signed-in users can call only the booking functions in public', async () =
     order by 1`);
   assert.deepEqual(
     rows.map((r) => r.proname),
-    ['book_seat', 'cancel_booking', 'cancel_ride', 'join_ride_plan', 'leave_ride_plan'],
+    [
+      'book_seat',
+      'cancel_booking',
+      'cancel_ride',
+      'get_plan_points',
+      'get_ride_points',
+      'join_ride_plan',
+      'leave_ride_plan',
+    ],
   );
 });
 
