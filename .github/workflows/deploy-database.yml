@@ -62,4 +62,6 @@ jobs:
 
       - name: Apply the changes
         if: ${{ !inputs.dry_run }}
-        run: npx --yes "$SUPABASE_CLI" db push --remote --password "$SUPABASE_DB_PASSWORD"
+        # --yes answers the CLI's "are you sure?" question, which it cannot ask
+        # here because nobody is at a keyboard. Unticking the dry run is the yes.
+        run: npx --yes "$SUPABASE_CLI" db push --remote --yes --password "$SUPABASE_DB_PASSWORD"
