@@ -207,8 +207,10 @@ declare
   v_seats smallint;
 begin
   select passenger_seats into v_seats from public.vehicles where id = new.vehicle_id;
+  -- The message does not say the car's seat count: this trigger runs before
+  -- the check that the car is the driver's own.
   if new.seats_offered > v_seats then
-    raise exception 'This car has only % passenger seats', v_seats
+    raise exception 'More seats offered than this car has'
       using errcode = 'check_violation';
   end if;
   return new;
