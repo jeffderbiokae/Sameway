@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, TextInput } from 'react-native';
 
 import { PrimaryButton, TextButton } from '@/components/buttons';
@@ -17,14 +17,19 @@ const CODE_LENGTH = 6;
 // Step 2 of signing up or logging in: the code from the SMS.
 // When the code is right, the person is signed in and the app moves on by itself.
 export default function CodeScreen() {
-  const params = useLocalSearchParams<{ phone?: string }>();
-  // Check the number again: anything can be put in a link.
-  const phone = toGhanaPhone(params.phone ?? '');
+  const params = useLocalSearchParams<{ phone?: string | string[] }>();
+  // Check the number again: anything can be put in a link, even the same
+  // part twice (which gives a list).
+  const rawPhone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
+  const phone = toGhanaPhone(rawPhone ?? '');
   const { verifyCode, sendCode } = useAuth();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Blocks a second check of the same code (for example when the phone fills
+  // in the code and the person also presses Continue).
+  const checking = useRef(false);
   const [wait, setWait] = useState(RESEND_WAIT_SECONDS);
 
   useEffect(() => {
@@ -44,13 +49,14 @@ export default function CodeScreen() {
   }
 
   async function handleVerify(value = code) {
-    if (!phone || busy) return;
+    if (!phone || checking.current) return;
     if (!new RegExp(`^\\d{${CODE_LENGTH}}$`).test(value)) {
       setError(`Type the ${CODE_LENGTH} numbers from the SMS.`);
       return;
     }
     setError(null);
     setNotice(null);
+    checking.current = true;
     setBusy(true);
     try {
       await verifyCode(phone, value);
@@ -58,6 +64,7 @@ export default function CodeScreen() {
     } catch (e) {
       setError(authErrorMessage(e));
       setBusy(false);
+      checking.current = false;
     }
   }
 

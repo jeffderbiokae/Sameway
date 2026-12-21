@@ -4,7 +4,9 @@
 export const ARKESEL_SEND_URL = 'https://sms.arkesel.com/api/v2/sms/send';
 // Arkesel refuses sender names longer than 11 characters.
 export const SENDER_MAX_LENGTH = 11;
-const REQUEST_TIMEOUT_MS = 10_000;
+// Supabase waits about 5 seconds for this function, then gives up or tries
+// again (which could send a second SMS). Give up on Arkesel before that.
+const REQUEST_TIMEOUT_MS = 4_000;
 
 /**
  * Supabase gives the phone number without the "+", for example

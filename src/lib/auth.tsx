@@ -37,25 +37,38 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
-  // The last profile looked up, and for whom. A name is null when it
-  // could not be loaded.
-  const [profile, setProfile] = useState<{ userId: string; displayName: string | null } | null>(
-    null,
-  );
+  // Goes up by one at every sign-in and sign-out, so the name is always
+  // loaded fresh and never taken from an earlier sign-in on this phone.
+  const [signInCount, setSignInCount] = useState(0);
+  // Goes up when a failed name lookup should be tried again.
+  const [retryCount, setRetryCount] = useState(0);
+  // The last profile looked up, and for which sign-in. A name is null when
+  // it could not be loaded.
+  const [profile, setProfile] = useState<{ key: string; displayName: string | null } | null>(null);
 
   const userId = session?.user.id ?? null;
-  const profileLoaded = userId !== null && profile?.userId === userId;
+  const profileKey = userId ? `${userId}:${signInCount}` : null;
+  const profileLoaded = profileKey !== null && profile?.key === profileKey;
   const displayName = profileLoaded ? profile.displayName : null;
+  const profileFailed = profileLoaded && profile.displayName === null;
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (active) {
-        setSession(data.session);
-        setSessionLoaded(true);
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (active) setSession(data.session);
+      })
+      // If the saved sign-in cannot be read, start signed out rather than
+      // showing the loading spinner for ever.
+      .catch(() => {})
+      .finally(() => {
+        if (active) setSessionLoaded(true);
+      });
+    const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        setSignInCount((count) => count + 1);
       }
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
       setSession(newSession);
       setSessionLoaded(true);
     });
@@ -67,23 +80,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Load the person's name once per sign-in.
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !profileKey) return;
     let active = true;
+    const done = (name: string | null) => {
+      if (active) setProfile({ key: profileKey, displayName: name });
+    };
     supabase
       .from('profiles')
       .select('display_name')
       .eq('id', userId)
       .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return;
-        // With no connection the name stays unknown (null), and the app
-        // goes on to the home screen instead of asking for a name again.
-        setProfile({ userId, displayName: error ? null : (data?.display_name ?? null) });
-      });
+      .then(
+        ({ data, error }) => done(error ? null : (data?.display_name ?? null)),
+        () => done(null),
+      );
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, profileKey, retryCount]);
+
+  // With no connection the name stays unknown (null) and the app shows the
+  // home screen. Try again every 15 seconds, so a new person is still asked
+  // for a name once the connection is back.
+  useEffect(() => {
+    if (!profileFailed) return;
+    const timer = setTimeout(() => setRetryCount((count) => count + 1), 15_000);
+    return () => clearTimeout(timer);
+  }, [profileFailed, retryCount]);
 
   const sendCode = useCallback(async (phone: string) => {
     const { error } = await supabase.auth.signInWithOtp({ phone });
@@ -107,9 +130,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .update({ display_name: clean })
         .eq('id', userId);
       if (error) throw error;
-      setProfile({ userId, displayName: clean });
+      if (profileKey) setProfile({ key: profileKey, displayName: clean });
     },
-    [userId],
+    [userId, profileKey],
   );
 
   const signOut = useCallback(async () => {

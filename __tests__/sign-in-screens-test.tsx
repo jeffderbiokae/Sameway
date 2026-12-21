@@ -9,7 +9,7 @@ import PhoneScreen from '@/app/phone';
 
 import { makeAuth } from './support/mock-auth';
 
-let mockParams: Record<string, string> = {};
+let mockParams: Record<string, string | string[]> = {};
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => mockParams,
@@ -123,6 +123,25 @@ describe('<CodeScreen />', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Send a new code' }));
     expect(mockAuth.sendCode).toHaveBeenCalledWith('+233241234567');
     expect(screen.getByText('We sent a new code.')).toBeOnTheScreen();
+  });
+
+  test('checks a code only once, even if Continue is pressed during the check', async () => {
+    let finish = () => {};
+    mockAuth.verifyCode.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    await render(<CodeScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Code from the SMS'), '123456');
+    await fireEvent.changeText(screen.getByLabelText('Code from the SMS'), '123456');
+    await act(async () => finish());
+
+    expect(mockAuth.verifyCode).toHaveBeenCalledTimes(1);
+  });
+
+  test('copes with a link that gives the number twice', async () => {
+    mockParams = { phone: ['+233241234567', 'x'] };
+    await render(<CodeScreen />);
+    expect(screen.getByText(/024 123 4567/)).toBeOnTheScreen();
   });
 
   test('refuses a link with a bad number', async () => {

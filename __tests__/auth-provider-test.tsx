@@ -149,3 +149,62 @@ test('follows sign-in changes from Supabase', async () => {
   });
   expect(await screen.findByText('ready:in:Esi')).toBeOnTheScreen();
 });
+
+test('loads the name again after signing out and back in', async () => {
+  mockState.session = { user: { id: 'u1', phone: '233241234567' } };
+  mockState.profile = { data: { display_name: '' }, error: null };
+  await render(
+    <AuthProvider>
+      <Probe />
+    </AuthProvider>,
+  );
+  await screen.findByText('ready:in:');
+
+  await act(async () => {
+    mockState.listener?.('SIGNED_OUT', null);
+  });
+  await screen.findByText('ready:out:null');
+
+  // Meanwhile the name was set on another phone.
+  mockState.profile = { data: { display_name: 'Yaw' }, error: null };
+  await act(async () => {
+    mockState.listener?.('SIGNED_IN', { user: { id: 'u1', phone: '233241234567' } });
+  });
+  expect(await screen.findByText('ready:in:Yaw')).toBeOnTheScreen();
+  expect(screen.queryByText('ready:in:')).toBeNull();
+});
+
+test('tries the name again when it could not load', async () => {
+  jest.useFakeTimers();
+  try {
+    mockState.session = { user: { id: 'u1', phone: '233241234567' } };
+    mockState.profile = { data: null, error: new Error('offline') };
+    await render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await screen.findByText('ready:in:null');
+
+    mockState.profile = { data: { display_name: '' }, error: null };
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+    });
+    expect(await screen.findByText('ready:in:')).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('starts signed out if the saved sign-in cannot be read', async () => {
+  const spy = jest
+    .spyOn(supabase.auth, 'getSession')
+    .mockRejectedValueOnce(new Error('storage broken'));
+  await render(
+    <AuthProvider>
+      <Probe />
+    </AuthProvider>,
+  );
+  expect(await screen.findByText('ready:out:null')).toBeOnTheScreen();
+  spy.mockRestore();
+});
