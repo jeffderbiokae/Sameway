@@ -43,6 +43,23 @@ jobs:
       - name: Known security problems in packages (high or critical)
         run: npm audit --audit-level=high
 
+  # The send-sms function runs on Supabase with Deno, not in the app, so
+  # TypeScript in the job above skips its index.ts. Deno checks it here.
+  sms-function:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type check the send-sms function
+        run: deno check --node-modules-dir=none supabase/functions/send-sms/index.ts
+
   # Builds an empty database, applies every migration in supabase/migrations,
   # and runs the security tests in supabase/tests against it.
   # It runs twice: once like a new Supabase project (no default rights), and

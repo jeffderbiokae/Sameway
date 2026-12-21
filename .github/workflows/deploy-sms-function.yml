@@ -1,0 +1,55 @@
+# Sends the send-sms function (supabase/functions/send-sms) to the real
+# SameWay Supabase project. Supabase calls it to deliver sign-in codes
+# through Arkesel. It never runs by itself: Jeff starts it from the Actions
+# tab on GitHub, and only from the main branch.
+#
+# It uses two of the repository secrets the database deploy already uses.
+# The function's own secrets (the Arkesel key and the hook secret) are set in
+# the Supabase dashboard, not here. See docs/sms-setup.md.
+name: Deploy SMS function
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-sms-function
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      # Pinned so a new Supabase CLI release cannot change a deploy by surprise.
+      SUPABASE_CLI: supabase@3.7.0
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Check the secrets are set
+        run: |
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The repository secret $name is missing. See docs/supabase-setup.md."
+              exit 1
+            fi
+          done
+
+      # --no-verify-jwt: Supabase Auth calls this function with its own signed
+      # message, not a user's sign-in token. The function checks that
+      # signature itself and refuses anything else.
+      - name: Deploy the function
+        run: >-
+          npx --yes "$SUPABASE_CLI" functions deploy send-sms
+          --remote="$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes

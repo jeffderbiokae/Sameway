@@ -8,5 +8,8 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
+  // Supabase runs these with Deno, not in the app. Their Deno-only parts are
+  // checked when they are deployed; the shared logic (sms.ts) is checked here.
+  "exclude": ["node_modules", "supabase/functions/*/index.ts"]
 }

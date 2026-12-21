@@ -55,6 +55,27 @@ there, search the site's help for "two-factor".
 - Functions that run with extra rights fix their `search_path`, so nobody can
   trick them into running other code. A test checks this too.
 
+## Sign-in by SMS
+
+- The app holds only the publishable key. It refuses to start if `.env`
+  holds a secret key by mistake.
+- Supabase makes and checks the codes. The app never sees a code except the
+  one the person types.
+- The `send-sms` function refuses any call not signed with the hook secret,
+  so only Supabase can make it send SMS.
+- It sends only to Ghana mobile numbers. This blocks "SMS pumping", where
+  attackers make an app send SMS to costly foreign numbers.
+- Its logs never hold the code and hide most of each phone number.
+- The Arkesel key and the hook secret live only in Supabase's Edge Function
+  secrets and in a password manager.
+- Each number can ask for a new code once a minute, and the whole project
+  sends at most 30 SMS an hour (Authentication > Rate Limits).
+- On the phone, the sign-in is kept in the app's private storage. Signing
+  out removes it from that phone.
+- Before the pilot: someone could use up the 30 SMS an hour and block real
+  sign-ins. If that happens, add a CAPTCHA (Supabase supports hCaptcha and
+  Cloudflare Turnstile) and raise the limit. Delete the test phone numbers.
+
 ## Backups
 
 The free Supabase plan keeps no backups. Before real riders use the app
