@@ -1,19 +1,25 @@
+import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PrimaryButton } from '@/components/buttons';
 import { colors, fontSizes, spacing } from '@/theme';
 
-// The first screen people see. Stage 3 replaces the placeholder text
-// with "Sign up" and "Log in" buttons.
+// The first screen people see when they are not signed in.
 export default function WelcomeScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        <Text style={styles.title} accessibilityRole="header">
-          SameWay
+        <View style={styles.middle}>
+          <Text style={styles.title} accessibilityRole="header">
+            SameWay
+          </Text>
+          <Text style={styles.tagline}>Share the ride. Share the cost.</Text>
+        </View>
+        <PrimaryButton label="Start with your phone number" onPress={() => router.push('/phone')} />
+        <Text style={styles.note}>
+          New here or coming back, it is the same step. We send you a code by SMS.
         </Text>
-        <Text style={styles.tagline}>Share the ride. Share the cost.</Text>
-        <Text style={styles.note}>Version 0.1: the app is being built.</Text>
       </View>
     </SafeAreaView>
   );
@@ -26,9 +32,13 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
+    padding: spacing.large,
+    gap: spacing.medium,
+  },
+  middle: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.large,
     gap: spacing.medium,
   },
   title: {

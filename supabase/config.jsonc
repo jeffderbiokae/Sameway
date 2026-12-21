@@ -449,6 +449,14 @@
     }
   },
 
+  // Supabase Auth calls send-sms with its own signed message, not a user token.
+  // The function checks that signature itself.
+  "functions": {
+    "send-sms": {
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

@@ -1,13 +1,61 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { colors } from '@/theme';
 
 // The root layout wraps every screen in the app.
 // A Stack means screens slide on top of each other, with a back button.
 export default function RootLayout() {
   return (
-    <>
-      <Stack screenOptions={{ headerShown: false }} />
+    <AuthProvider>
+      <RootNavigator />
       <StatusBar style="dark" />
-    </>
+    </AuthProvider>
   );
 }
+
+// Which screens someone can open depends on whether they are signed in.
+// When that changes, Expo Router moves them to the first screen they may see.
+function RootNavigator() {
+  const { isLoading, session, displayName } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={colors.primary} accessibilityLabel="Loading" />
+      </View>
+    );
+  }
+
+  const signedIn = session !== null;
+  // Only ask for a name when we know it is empty. If it could not be loaded
+  // (no connection), go to the home screen instead.
+  const needsName = signedIn && displayName === '';
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="phone" />
+        <Stack.Screen name="code" />
+      </Stack.Protected>
+      <Stack.Protected guard={needsName}>
+        <Stack.Screen name="name" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !needsName}>
+        <Stack.Screen name="home" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+});

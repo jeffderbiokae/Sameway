@@ -8,9 +8,9 @@ The build plan, stage by stage: https://claude.ai/artifact/VCR4oSnReaqv5M997uBG9
 
 ## Status
 
-Stage 2 of 10: database and security rules. The app still shows only a welcome screen. Behind it, the database for people, cars, regular rides, one-off rides and bookings is ready and tested, with rules for who can see and change what.
+Stage 3 of 10: sign-up and log-in. People sign up or log in with their Ghana phone number and a 6-digit code sent by SMS. New people choose the name others will see. Posting and finding rides come in stages 4 and 5.
 
-To make the real database, follow [docs/supabase-setup.md](docs/supabase-setup.md) once.
+To make the real database, follow [docs/supabase-setup.md](docs/supabase-setup.md) once. To turn on sign-in by SMS, follow [docs/sms-setup.md](docs/sms-setup.md) once. Its part A lets you try sign-in for free with a test number.
 
 The app is built for Android first. Testing in Expo Go also works on an iPhone.
 
@@ -53,6 +53,8 @@ If you followed the setup guide, you already have Node.js, Git and VS Code. If n
    - Android: open **Expo Go**, press **Scan QR code** and point the camera at the QR code.
 5. The SameWay welcome screen opens on your phone.
 
+The app needs the `.env` file from step 7 of [docs/supabase-setup.md](docs/supabase-setup.md). Without it, the app shows a red error saying it cannot find its Supabase settings.
+
 To stop the app, click in the terminal and press **Ctrl+C**.
 
 Your phone and computer do not need to be on the same Wi-Fi when you use `--tunnel`. The first time, it may ask to install `@expo/ngrok`. Type `y` and press Enter.
@@ -73,16 +75,20 @@ GitHub also checks that no passwords or keys were committed by mistake.
 
 ## Where things are
 
-| Folder or file                          | What it holds                                         |
-| --------------------------------------- | ----------------------------------------------------- |
-| `src/app/`                              | The screens. Each file is one screen.                 |
-| `src/theme/`                            | Colours, text sizes and spacing shared by all screens |
-| `__tests__/`                            | Automatic tests for the app                           |
-| `supabase/migrations/`                  | Every change to the database, in order                |
-| `supabase/tests/`                       | Automatic tests for the database security rules       |
-| `docs/`                                 | How the database works, security rules, setup steps   |
-| `.env.example`                          | The settings the app needs, with no real values       |
-| `app.json`                              | App name, icon and Android settings                   |
-| `.github/workflows/checks.yml`          | The checks GitHub runs on every pull request          |
-| `.github/workflows/deploy-database.yml` | Sends database changes to Supabase (started by hand)  |
-| `AGENTS.md`                             | Notes for AI coding assistants working on this code   |
+| Folder or file                              | What it holds                                         |
+| ------------------------------------------- | ----------------------------------------------------- |
+| `src/app/`                                  | The screens. Each file is one screen.                 |
+| `src/components/`                           | Buttons, headings and other parts shared by screens   |
+| `src/lib/`                                  | Sign-in, phone numbers and the Supabase connection    |
+| `src/theme/`                                | Colours, text sizes and spacing shared by all screens |
+| `__tests__/`                                | Automatic tests for the app                           |
+| `supabase/migrations/`                      | Every change to the database, in order                |
+| `supabase/tests/`                           | Automatic tests for the database security rules       |
+| `supabase/functions/send-sms/`              | Sends sign-in codes by SMS through Arkesel            |
+| `docs/`                                     | How the database works, security rules, setup steps   |
+| `.env.example`                              | The settings the app needs, with no real values       |
+| `app.json`                                  | App name, icon and Android settings                   |
+| `.github/workflows/checks.yml`              | The checks GitHub runs on every pull request          |
+| `.github/workflows/deploy-database.yml`     | Sends database changes to Supabase (started by hand)  |
+| `.github/workflows/deploy-sms-function.yml` | Sends the SMS function to Supabase (started by hand)  |
+| `AGENTS.md`                                 | Notes for AI coding assistants working on this code   |
