@@ -116,8 +116,10 @@ Every week:
 
 - **A driver is unsafe:** stop them at once. In the Supabase SQL Editor
   run `select private.approve_driver('<user id>', false);`. This ends
-  their regular rides and cancels their coming rides, and riders see it
-  in My trips. Then call the riders.
+  their regular rides, and cancels their coming rides and any ride they
+  started in the last 3 hours, which also stops their live position.
+  Riders see it in My trips. Then call those riders, above all any who
+  may be in the car now.
 - **A new build has a bad bug:** in Play Console, **Production → Halt
   rollout**. Fix it, then release a new build.
 - **Data was lost or damaged:** in Supabase **Database → Backups**,
