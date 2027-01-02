@@ -10,6 +10,18 @@ export function Heading({ children }: { children: string }) {
   );
 }
 
+export function Subheading({ children }: { children: string }) {
+  return (
+    <Text style={styles.subheading} accessibilityRole="header">
+      {children}
+    </Text>
+  );
+}
+
+export function Muted({ children }: { children: string }) {
+  return <Text style={styles.muted}>{children}</Text>;
+}
+
 export function Body({ children }: { children: string }) {
   return <Text style={styles.body}>{children}</Text>;
 }
@@ -36,6 +48,8 @@ export const inputStyle = {
 
 const styles = StyleSheet.create({
   heading: { fontSize: fontSizes.heading, fontWeight: 'bold', color: colors.text },
+  subheading: { fontSize: fontSizes.large, fontWeight: 'bold', color: colors.text },
   body: { fontSize: fontSizes.body, color: colors.text },
+  muted: { fontSize: fontSizes.body, color: colors.mutedText },
   error: { fontSize: fontSizes.body, color: colors.error, fontWeight: 'bold' },
 });
