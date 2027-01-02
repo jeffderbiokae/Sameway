@@ -8,7 +8,7 @@ The build plan, stage by stage: https://claude.ai/artifact/VCR4oSnReaqv5M997uBG9
 
 ## Status
 
-Stage 6 of 10: weak connections and low data. People sign up with their Ghana phone number and an SMS code. Approved drivers post one-off or regular rides; riders search, book seats or take a regular seat. With no connection the app shows saved copies and sends bookings by itself once the connection is back (see docs/offline-and-data.md). Safety basics come in stage 7.
+Stage 7 of 10: safety basics. People sign up with their Ghana phone number and an SMS code, then say whether they are 18 or older. Riders under 18 need a parent to approve them by SMS code, and the parent gets an SMS for each booking. Approved drivers post rides; riders search and book, also with a weak connection. A safety screen has emergency numbers and a way to report problems (see docs/safety.md).
 
 To make the real database, follow [docs/supabase-setup.md](docs/supabase-setup.md) once. To turn on sign-in by SMS, follow [docs/sms-setup.md](docs/sms-setup.md) once. Its part A lets you try sign-in for free with a test number.
 

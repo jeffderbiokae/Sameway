@@ -59,7 +59,9 @@ who knows it can sign in to that test account.
 Do this after the stage 3 pull request is merged.
 
 1. Open https://github.com/jeffderbiokae/Sameway/actions.
-2. On the left, press **Deploy SMS function**.
+2. On the left, press **Deploy SMS functions** (called **Deploy SMS
+   function** before stage 7). From stage 7 it also sends the `guardian`
+   function, which texts parents of riders under 18.
 3. Press **Run workflow**, leave the branch as `main`, and press the green
    **Run workflow** button.
 4. Wait for a green tick (about a minute). If you see a red cross, open the

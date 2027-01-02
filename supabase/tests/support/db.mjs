@@ -95,13 +95,22 @@ export async function createTestDatabase() {
   }
 
   /** Make a signed-up user. Returns their id. */
-  async function createUser({ name = '', driver = false } = {}) {
+  async function createUser({ name = '', driver = false, age = 'adult' } = {}) {
     const id = randomUUID();
     await pool.query('insert into auth.users (id) values ($1)', [id]);
+    // age: 'adult', 'minor' or null (not answered yet). The column only
+    // exists from the stage 7 migration on.
+    const hasAge = await pool.query(
+      `select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'profiles' and column_name = 'age_group'`,
+    );
     await pool.query(
       'update public.profiles set display_name = $2, is_driver_approved = $3 where id = $1',
       [id, name, driver],
     );
+    if (hasAge.rows.length) {
+      await pool.query('update public.profiles set age_group = $2 where id = $1', [id, age]);
+    }
     return id;
   }
 

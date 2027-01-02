@@ -1,12 +1,12 @@
-# Sends the send-sms function (supabase/functions/send-sms) to the real
-# SameWay Supabase project. Supabase calls it to deliver sign-in codes
-# through Arkesel. It never runs by itself: Jeff starts it from the Actions
+# Sends the two SMS functions to the real SameWay Supabase project:
+#   - send-sms: Supabase calls it to deliver sign-in codes through Arkesel.
+#   - guardian: the app calls it to text parents of riders under 18. It never runs by itself: Jeff starts it from the Actions
 # tab on GitHub, and only from the main branch.
 #
 # It uses two of the repository secrets the database deploy already uses.
 # The function's own secrets (the Arkesel key and the hook secret) are set in
 # the Supabase dashboard, not here. See docs/sms-setup.md.
-name: Deploy SMS function
+name: Deploy SMS functions
 
 on:
   workflow_dispatch:
@@ -53,3 +53,10 @@ jobs:
         run: >-
           npx --yes "$SUPABASE_CLI" functions deploy send-sms
           --remote="$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
+
+      # The guardian function keeps Supabase's sign-in check on: only
+      # signed-in users of the app may call it.
+      - name: Deploy the guardian function
+        run: >-
+          npx --yes "$SUPABASE_CLI" functions deploy guardian
+          --remote="$SUPABASE_PROJECT_REF" --use-api --yes

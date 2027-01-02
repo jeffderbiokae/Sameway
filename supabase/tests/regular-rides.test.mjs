@@ -357,6 +357,13 @@ test('exact start and end points are only for the driver and riders with a seat'
   );
 
   await join(rider, plan.id);
+  // Riders get exact points from 24 hours before one of their rides
+  // (stage 7), so move the first ride close, whatever the time of day.
+  await db.admin(
+    `update public.rides set departs_at = now() + interval '2 hours'
+     where id = (select id from public.rides where plan_id = $1 order by departs_at limit 1)`,
+    [plan.id],
+  );
   const points = await db.as('authenticated', rider, 'select * from public.get_plan_points($1)', [
     plan.id,
   ]);
@@ -364,6 +371,11 @@ test('exact start and end points are only for the driver and riders with a seat'
 
   await materialise(3);
   const [ride] = await ridesOf(plan.id);
+  // Riders get exact points from 24 hours before a ride (stage 7), so move
+  // this one close, whatever time of day the test runs.
+  await db.admin(`update public.rides set departs_at = now() + interval '2 hours' where id = $1`, [
+    ride.id,
+  ]);
   const ridePoints = await db.as(
     'authenticated',
     rider,

@@ -27,6 +27,7 @@ async function open(path = '/') {
       code: jest.requireActual('@/app/code').default,
       name: jest.requireActual('@/app/name').default,
       home: jest.requireActual('@/app/home').default,
+      age: jest.requireActual('@/app/age').default,
     },
     { initialUrl: path },
   );
@@ -67,4 +68,10 @@ test('while loading: a spinner, no screens', async () => {
   mockAuth = makeAuth({ isLoading: true });
   await open();
   expect(screen.getByLabelText('Loading')).toBeOnTheScreen();
+});
+
+test('signed in with a name but no age answer: asks for the age once', async () => {
+  mockAuth = makeAuth({ session, displayName: 'Ama', ageGroup: null });
+  await open();
+  expect(screen.getByText('Are you 18 or older?')).toBeOnTheScreen();
 });

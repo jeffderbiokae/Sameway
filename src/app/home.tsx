@@ -9,7 +9,7 @@ import { formatGhanaPhone } from '@/lib/phone';
 
 // The signed-in home screen.
 export default function HomeScreen() {
-  const { session, displayName, signOut } = useAuth();
+  const { session, displayName, ageGroup, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   const phone = session?.user.phone ? formatGhanaPhone(session.user.phone) : '';
 
@@ -24,7 +24,12 @@ export default function HomeScreen() {
       {phone ? <Body>{`Signed in with ${phone}.`}</Body> : null}
       <PrimaryButton label="Find a ride" onPress={() => router.push('/find')} />
       <PrimaryButton label="My trips" onPress={() => router.push('/trips')} />
-      <TextButton label="Drive with SameWay" onPress={() => router.push('/drive')} />
+      {ageGroup === 'minor' ? (
+        <TextButton label="Parent approval" onPress={() => router.push('/guardian')} />
+      ) : (
+        <TextButton label="Drive with SameWay" onPress={() => router.push('/drive')} />
+      )}
+      <TextButton label="Safety and emergency numbers" onPress={() => router.push('/safety')} />
       <TextButton label="Sign out" onPress={handleSignOut} disabled={busy} />
     </Screen>
   );
