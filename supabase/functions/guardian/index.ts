@@ -1,6 +1,7 @@
 // The app calls this function for parent approval of riders under 18:
 //   { action: 'send-code', phone }      text a 6-digit code to the parent
 //   { action: 'notify-booking', bookingId }  text the parent about a booking
+//   { action: 'notify-regular', standingBookingId }  ... about a regular seat
 //
 // Only signed-in users can call it (Supabase checks the sign-in token).
 // The database decides everything else: who is under 18, how many codes
@@ -13,7 +14,13 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { maskPhone, readSettings, sendWithArkesel } from '../send-sms/sms.ts';
-import { buildBookingMessage, buildCodeMessage, makeCode, parseRequest } from './logic.ts';
+import {
+  buildBookingMessage,
+  buildCodeMessage,
+  buildRegularMessage,
+  makeCode,
+  parseRequest,
+} from './logic.ts';
 
 function reply(status: number, body: Record<string, unknown> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -71,23 +78,39 @@ Deno.serve(async (req) => {
       await sendWithArkesel(settings, request.phone, buildCodeMessage(profile?.display_name, code));
     } catch (e) {
       console.error(`Parent code SMS to ${maskPhone(request.phone)} failed: ${String(e)}`);
+      // Forget the code so it does not count, and the rider can try again.
+      await admin.rpc('release_guardian_code', { p_rider_id: user.id });
       return reply(502, { error: 'Could not send the SMS' });
     }
     return reply(200, { sent: true });
   }
 
-  const { data: rows, error } = await admin.rpc('claim_guardian_booking_notice', {
-    p_rider_id: user.id,
-    p_booking_id: request.bookingId,
-  });
+  // A notice to the parent about a booking or a regular seat, once each.
+  const isBooking = request.action === 'notify-booking';
+  const id = request.action === 'notify-booking' ? request.bookingId : request.standingBookingId;
+  const { data: rows, error } = isBooking
+    ? await admin.rpc('claim_guardian_booking_notice', { p_rider_id: user.id, p_booking_id: id })
+    : await admin.rpc('claim_guardian_regular_notice', {
+        p_rider_id: user.id,
+        p_standing_booking_id: id,
+      });
   if (error) return reply(500, { error: 'Could not check the booking' });
   const notice = Array.isArray(rows) ? rows[0] : null;
-  // Nothing to send: not an under-18, not their booking, or already sent.
+  // Nothing to send: not an under-18, not their own, or already sent.
   if (!notice) return reply(200, { sent: false });
   try {
-    await sendWithArkesel(settings, notice.guardian_phone, buildBookingMessage(notice));
+    await sendWithArkesel(
+      settings,
+      notice.guardian_phone,
+      isBooking ? buildBookingMessage(notice) : buildRegularMessage(notice),
+    );
   } catch (e) {
-    console.error(`Booking notice to ${maskPhone(notice.guardian_phone)} failed: ${String(e)}`);
+    console.error(`Parent notice to ${maskPhone(notice.guardian_phone)} failed: ${String(e)}`);
+    // Let the app try again later.
+    await admin.rpc('release_guardian_notice', {
+      p_kind: isBooking ? 'booking' : 'regular',
+      p_id: id,
+    });
     return reply(502, { error: 'Could not send the SMS' });
   }
   return reply(200, { sent: true });

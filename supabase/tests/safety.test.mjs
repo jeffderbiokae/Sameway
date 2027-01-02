@@ -51,7 +51,7 @@ test('an under-18 needs a parent to approve before booking or taking a regular s
   assert.equal(await storeCode(child, '123456'), true);
   const status = await db.as('authenticated', child, 'select * from public.my_guardian_status()');
   assert.deepEqual(status.rows, [
-    { phone_hint: '+233241****67', approved: false, code_waiting: true },
+    { phone_hint: null, approved: false, code_waiting: true, pending_hint: '+233241****67' },
   ]);
 
   assert.equal(await verify(child, '000000'), false);
@@ -84,17 +84,145 @@ test('parent codes: at most 3 an hour, 5 wrong tries, only for under-18s, never 
   await expectError(db.as('authenticated', child, 'select * from private.guardians'), '42501');
 });
 
-test('a new parent number must be approved again', async () => {
+test('a new parent number replaces the old one only once confirmed', async () => {
   const child = await db.createUser({ age: 'minor' });
   await storeCode(child, '123456');
   await verify(child, '123456');
   await storeCode(child, '654321', '+233501234567');
-  const { rows } = await db.as(
+  const status = () =>
+    db
+      .as('authenticated', child, 'select * from public.my_guardian_status()')
+      .then((r) => r.rows[0]);
+  // Still approved with the old number while the new code waits.
+  assert.deepEqual(await status(), {
+    phone_hint: '+233241****67',
+    approved: true,
+    code_waiting: true,
+    pending_hint: '+233501****67',
+  });
+  await verify(child, '654321');
+  assert.equal((await status()).phone_hint, '+233501****67');
+});
+
+test('a code whose SMS failed is forgotten and not counted', async () => {
+  const child = await db.createUser({ age: 'minor' });
+  for (let i = 0; i < 3; i++) {
+    assert.equal(await storeCode(child, '111111'), true);
+    await db.as('service_role', null, 'select public.release_guardian_code($1)', [child]);
+  }
+  await expectError(verify(child, '111111'), 'SW009');
+  // Released codes do not use up the 3 an hour.
+  assert.equal(await storeCode(child, '222222'), true);
+});
+
+test('the daily job gives no regular seats to an under-18 who is not approved', async () => {
+  const driver = await createDriver(db);
+  const child = await db.createUser({ age: 'minor' });
+  await storeCode(child, '123456');
+  await verify(child, '123456');
+  const {
+    rows: [plan],
+  } = await db.as(
+    'authenticated',
+    driver.id,
+    `insert into public.ride_plans (driver_id, vehicle_id, origin_name, origin_lat, origin_lng,
+       destination_name, destination_lat, destination_lng, departure_time, weekdays,
+       seats_offered, price_per_seat_pesewas, starts_on)
+     values ($1, $2, 'Madina', 5.68, -0.16, 'Circle', 5.57, -0.21, '06:30',
+       '{1,2,3,4,5,6,7}', 3, 1200, (now() at time zone 'Africa/Accra')::date + 8)
+     returning id`,
+    [driver.id, driver.vehicleId],
+  );
+  await db.as('authenticated', child, 'select public.join_ride_plan($1, 1::smallint, null)', [
+    plan.id,
+  ]);
+  // The team removes the approval (for example the parent asked them to).
+  await db.admin(
+    'update private.guardians set approved_at = null, phone = null where rider_id = $1',
+    [child],
+  );
+  await db.as('service_role', null, 'select public.materialise_ride_plans(14)');
+  const { rows } = await db.admin(
+    `select count(*)::int as rides,
+            (select count(*)::int from public.bookings where rider_id = $2) as seats
+     from public.rides where plan_id = $1`,
+    [plan.id, child],
+  );
+  assert.ok(rows[0].rides > 0);
+  assert.equal(rows[0].seats, 0);
+});
+
+test('the regular seat notice for a parent goes out once', async () => {
+  const driver = await createDriver(db, { name: 'Kwame' });
+  const child = await db.createUser({ name: 'Kojo', age: 'minor' });
+  await storeCode(child, '123456');
+  await verify(child, '123456');
+  const {
+    rows: [plan],
+  } = await db.as(
+    'authenticated',
+    driver.id,
+    `insert into public.ride_plans (driver_id, vehicle_id, origin_name, origin_lat, origin_lng,
+       destination_name, destination_lat, destination_lng, departure_time, weekdays,
+       seats_offered, price_per_seat_pesewas, starts_on)
+     values ($1, $2, 'Madina', 5.68, -0.16, 'Circle', 5.57, -0.21, '06:30',
+       '{1,2,3,4,5}', 3, 1200, (now() at time zone 'Africa/Accra')::date + 8)
+     returning id`,
+    [driver.id, driver.vehicleId],
+  );
+  const {
+    rows: [standing],
+  } = await db.as(
     'authenticated',
     child,
-    'select approved from public.my_guardian_status()',
+    'select id from public.join_ride_plan($1, 1::smallint, null)',
+    [plan.id],
   );
-  assert.equal(rows[0].approved, false);
+  const claim = () =>
+    db
+      .as('service_role', null, 'select * from public.claim_guardian_regular_notice($1, $2)', [
+        child,
+        standing.id,
+      ])
+      .then((r) => r.rows);
+  const [row] = await claim();
+  assert.equal(row.driver_name, 'Kwame');
+  assert.deepEqual(row.weekdays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(await claim(), []);
+  // After a failed SMS it can be claimed again.
+  await db.as('service_role', null, `select public.release_guardian_notice('regular', $1)`, [
+    standing.id,
+  ]);
+  assert.equal((await claim()).length, 1);
+});
+
+test('regular ride exact points also wait until 24 hours before', async () => {
+  const driver = await createDriver(db);
+  const rider = await db.createUser();
+  const {
+    rows: [plan],
+  } = await db.as(
+    'authenticated',
+    driver.id,
+    `insert into public.ride_plans (driver_id, vehicle_id, origin_name, origin_lat, origin_lng,
+       destination_name, destination_lat, destination_lng, departure_time, weekdays,
+       seats_offered, price_per_seat_pesewas, starts_on)
+     values ($1, $2, 'Madina', 5.68, -0.16, 'Circle', 5.57, -0.21, '06:30',
+       '{1,2,3,4,5,6,7}', 3, 1200, (now() at time zone 'Africa/Accra')::date + 5)
+     returning id`,
+    [driver.id, driver.vehicleId],
+  );
+  await db.as('authenticated', rider, 'select public.join_ride_plan($1, 1::smallint, null)', [
+    plan.id,
+  ]);
+  await expectError(
+    db.as('authenticated', rider, 'select * from public.get_plan_points($1)', [plan.id]),
+    'SW007',
+  );
+  const own = await db.as('authenticated', driver.id, 'select * from public.get_plan_points($1)', [
+    plan.id,
+  ]);
+  assert.equal(own.rows.length, 1);
 });
 
 test('the booking notice for a parent: only the child’s own booking, and only once', async () => {

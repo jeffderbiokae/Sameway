@@ -166,3 +166,38 @@ describe('guardian function logic', () => {
     );
   });
 });
+
+describe('notifyGuardian', () => {
+  test('tries once more when the first call fails, and never throws', async () => {
+    const invoke = jest
+      .fn()
+      .mockResolvedValueOnce({ error: new Error('502') })
+      .mockResolvedValueOnce({ error: null });
+    const { supabase } = jest.requireMock('@/lib/supabase');
+    supabase.functions = { invoke };
+    const { notifyGuardian } = jest.requireActual('@/lib/safety');
+    await notifyGuardian('regular', 's1', 0);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(invoke).toHaveBeenLastCalledWith('guardian', {
+      body: { action: 'notify-regular', standingBookingId: 's1' },
+    });
+  });
+});
+
+describe('guardian messages keep user text harmless', () => {
+  test('place names lose digits and links', () => {
+    const { buildBookingMessage: build } = jest.requireActual(
+      '../supabase/functions/guardian/logic',
+    );
+    const text = build({
+      rider_name: 'Kojo',
+      driver_name: 'Kwame',
+      origin_name: 'Pay 0241234567 now http://x.y',
+      destination_name: 'Circle',
+      departs_at: '2027-01-04T06:30:00Z',
+      car: 'Silver Toyota, GR 1234-21',
+    });
+    expect(text).not.toMatch(/0241234567|:\/\/|x\.y/);
+    expect(text).toContain('GR 1234-21');
+  });
+});

@@ -8,7 +8,9 @@ import { Body, ErrorText, Heading, Muted } from '@/components/form-text';
 import { Screen } from '@/components/screen';
 import { dataErrorMessage } from '@/lib/errors';
 import { formatPrice } from '@/lib/money';
+import { useAuth } from '@/lib/auth';
 import { getPlan, joinPlan } from '@/lib/rider';
+import { notifyGuardian } from '@/lib/safety';
 import { formatWeekdays, weekdayName, type Weekday } from '@/lib/time';
 import { useLoad } from '@/lib/use-load';
 import { colors } from '@/theme';
@@ -16,6 +18,7 @@ import { colors } from '@/theme';
 // A driver's regular ride: take the same seat on the days you travel.
 export default function PlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { ageGroup } = useAuth();
   const plan = useLoad(() => getPlan(id), [id], { cacheKey: `plan:${id}` });
   const [days, setDays] = useState<Weekday[] | null>(null);
   const [seats, setSeats] = useState(1);
@@ -50,7 +53,8 @@ export default function PlanScreen() {
     setError(null);
     setBusy(true);
     try {
-      await joinPlan(p.id, seats, chosen);
+      const standing = await joinPlan(p.id, seats, chosen);
+      if (ageGroup === 'minor') void notifyGuardian('regular', standing.id);
       router.replace('/trips');
     } catch (e) {
       setError(dataErrorMessage(e));

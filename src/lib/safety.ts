@@ -42,17 +42,30 @@ export async function verifyGuardianCode(code: string): Promise<boolean> {
   return check<boolean>(await supabase.rpc('verify_guardian_code', { p_code: code }));
 }
 
+const NOTICE_RETRY_MS = 30_000;
+
 /**
- * Asks SameWay to text the parent of an under-18 about a new booking.
- * Does nothing for adults. Never throws: the booking is already made.
+ * Asks SameWay to text the parent of an under-18 about a new booking or a
+ * new regular seat. Does nothing for adults. Tries once more after 30
+ * seconds if it fails. Never throws: the booking is already made.
  */
-export async function notifyGuardian(bookingId: string): Promise<void> {
-  try {
-    await supabase.functions.invoke('guardian', {
-      body: { action: 'notify-booking', bookingId },
-    });
-  } catch {
-    // The parent misses one SMS; the booking still stands.
+export async function notifyGuardian(
+  kind: 'booking' | 'regular',
+  id: string,
+  retryAfterMs: number = NOTICE_RETRY_MS,
+): Promise<void> {
+  const body =
+    kind === 'booking'
+      ? { action: 'notify-booking', bookingId: id }
+      : { action: 'notify-regular', standingBookingId: id };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { error } = await supabase.functions.invoke('guardian', { body });
+      if (!error) return;
+    } catch {
+      // Try again below.
+    }
+    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, retryAfterMs));
   }
 }
 

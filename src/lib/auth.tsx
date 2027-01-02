@@ -161,7 +161,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const saveAgeGroup = useCallback(
     async (group: AgeGroup) => {
       const { error } = await supabase.rpc('set_age_group', { p_age_group: group });
-      if (error) throw error;
+      if (error && error.code !== 'SW008') throw error;
+      if (error) {
+        // Already saved, for example by a first try whose answer was lost on
+        // a weak connection. Use what the server has.
+        const { data, error: readError } = await supabase
+          .from('profiles')
+          .select('age_group')
+          .eq('id', userId ?? '')
+          .maybeSingle();
+        if (readError || !data?.age_group) throw error;
+        group = data.age_group as AgeGroup;
+      }
       if (profileKey) {
         setProfile((last) => ({
           key: profileKey,
@@ -170,7 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }));
       }
     },
-    [profileKey],
+    [profileKey, userId],
   );
 
   const signOut = useCallback(async () => {

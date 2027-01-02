@@ -19,14 +19,27 @@ Riders under 18:
 4. Until then, booking and taking a regular seat are refused (the database
    checks it, not just the app).
 5. After each booking, the parent gets an SMS with the driver's name, the
-   time, the route and the car. One SMS per booking at most.
+   time, the route and the car. When the rider takes a regular seat, the
+   parent gets one SMS with the days and time (not one every day). At most
+   one SMS per booking or regular seat. If the SMS fails, the app tries once
+   more after 30 seconds.
+6. A parent number can be changed. The old approval stays until the new
+   number's code is confirmed.
 
 Under-18s cannot be approved as drivers.
 
 What this does not do: it cannot prove the number belongs to a parent, or
 that a person told the truth about their age. For the pilot, talk to the
-schools and parents directly. A booking made offline and sent later by the
-outbox does not text the parent.
+schools and parents directly.
+
+To remove a parent's approval (for example if a parent asks), run this in
+the SQL editor with the rider's user id. The rider then cannot book, and the
+daily job stops giving them regular seats:
+
+```sql
+update private.guardians set approved_at = null, phone = null
+where rider_id = 'paste-the-user-id-here';
+```
 
 ## Reports
 
@@ -52,7 +65,7 @@ name and car to anyone the rider picks (WhatsApp, SMS and so on).
 ## Exact pickup points
 
 A rider with a seat sees the exact pickup point only from 24 hours before
-the ride. Before that they see only the area (about 1 km). This stops
+the ride (for a regular ride: 24 hours before one of their seats on it). Before that they see only the area (about 1 km). This stops
 someone from booking far ahead, reading a driver's home point and
 cancelling for free.
 

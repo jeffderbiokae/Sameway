@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { PrimaryButton } from '@/components/buttons';
+import { PrimaryButton, TextButton } from '@/components/buttons';
 import { Body, ErrorText, Heading, Muted } from '@/components/form-text';
 import { Screen } from '@/components/screen';
 import { useAuth, type AgeGroup } from '@/lib/auth';
@@ -8,7 +8,7 @@ import { dataErrorMessage } from '@/lib/errors';
 
 // Asked once, after the name. Riders under 18 need a parent to approve them.
 export default function AgeScreen() {
-  const { saveAgeGroup } = useAuth();
+  const { saveAgeGroup, signOut } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<AgeGroup | null>(null);
 
@@ -45,6 +45,7 @@ export default function AgeScreen() {
         busy={busy === 'minor'}
         disabled={busy !== null}
       />
+      <TextButton label="Sign out" onPress={signOut} disabled={busy !== null} />
     </Screen>
   );
 }

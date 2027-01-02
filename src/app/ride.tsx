@@ -100,7 +100,7 @@ export default function RideScreen() {
       const made = await bookSeat(ride!.id, seats, id_);
       requestId.current = null;
       // Riders under 18: SameWay texts their parent about the booking.
-      if (ageGroup === 'minor') void notifyGuardian(made.id);
+      if (ageGroup === 'minor') void notifyGuardian('booking', made.id);
       setJustBooked(true);
       info.reload();
     } catch (e) {
