@@ -2,8 +2,7 @@
 // normal app tests (npm test) can check them. index.ts wires them together.
 
 export type GuardianRequest =
-  | { action: 'send-code'; phone: string }
-  | { action: 'notify-booking'; bookingId: string };
+  { action: 'send-code'; phone: string } | { action: 'notify-booking'; bookingId: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,7 +27,10 @@ export function makeCode(random: (array: Uint32Array) => Uint32Array): string {
 
 /** Keeps a name safe and short inside an SMS. */
 function cleanName(name: string | null | undefined, fallback: string): string {
-  const clean = (name ?? '').replace(/[^\p{L}\p{N} '.-]/gu, '').trim().slice(0, 30);
+  const clean = (name ?? '')
+    .replace(/[^\p{L}\p{N} '.-]/gu, '')
+    .trim()
+    .slice(0, 30);
   return clean || fallback;
 }
 
@@ -50,9 +52,20 @@ export type BookingNotice = {
 export function formatAccraTime(iso: string): string {
   const d = new Date(iso);
   const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()];
-  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
-    d.getUTCMonth()
-  ];
+  const month = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ][d.getUTCMonth()];
   return `${day} ${d.getUTCDate()} ${month} ${d.toISOString().slice(11, 16)}`;
 }
 

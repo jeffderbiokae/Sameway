@@ -99,7 +99,7 @@ describe('<GuardianScreen />', () => {
 describe('<SafetyScreen />', () => {
   test('calls emergency numbers and sends a report about a ride', async () => {
     mockParams = { rideId: 'r1' };
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await render(<SafetyScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Call 112: All emergencies' }));
     expect(open).toHaveBeenCalledWith('tel:112');
