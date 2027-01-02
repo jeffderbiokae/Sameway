@@ -163,3 +163,21 @@ test('other users cannot read when a driver set off', async () => {
     '42501',
   );
 });
+
+test('stopping a driver cancels a ride under way and deletes the position', async () => {
+  const { driver, ride, rider } = await rideWithRider();
+  await db.admin(
+    `update public.rides set departs_at = now() - interval '20 minutes' where id = $1`,
+    [ride.id],
+  );
+  await start(driver.id, ride.id);
+  await share(driver.id, ride.id);
+  await db.admin('select private.approve_driver($1, false)', [driver.id]);
+  assert.equal(await stored(ride.id), 0);
+  const { rows } = await db.admin(
+    'select r.status as ride, b.status as booking from public.rides r join public.bookings b on b.ride_id = r.id where r.id = $1',
+    [ride.id],
+  );
+  assert.deepEqual(rows[0], { ride: 'cancelled', booking: 'cancelled_by_driver' });
+  await expectError(where(rider, ride.id), 'P0002');
+});

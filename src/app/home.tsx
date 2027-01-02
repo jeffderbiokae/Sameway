@@ -30,6 +30,7 @@ export default function HomeScreen() {
         <TextButton label="Drive with SameWay" onPress={() => router.push('/drive')} />
       )}
       <TextButton label="Safety and emergency numbers" onPress={() => router.push('/safety')} />
+      <TextButton label="Help" onPress={() => router.push('/help')} />
       <TextButton label="Account and privacy" onPress={() => router.push('/account')} />
       <TextButton label="Sign out" onPress={handleSignOut} disabled={busy} />
     </Screen>

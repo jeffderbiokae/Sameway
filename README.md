@@ -8,7 +8,7 @@ The build plan, stage by stage: https://claude.ai/artifact/VCR4oSnReaqv5M997uBG9
 
 ## Status
 
-Stage 9 of 10: live driver position. Drivers press On my way, and their riders see how far away they are (see docs/live-trip.md). The app is ready for a closed test on Google Play. People sign up with their Ghana phone number and an SMS code, then say whether they are 18 or older. Riders under 18 need a parent to approve them by SMS code, and the parent gets an SMS for each booking. Approved drivers post rides; riders search and book, also with a weak connection. A safety screen has emergency numbers and a way to report problems (see docs/safety.md). People can delete their account in the app or on the web (see docs/privacy.md).
+All 10 stages are built. Drivers press On my way, and their riders see how far away they are (see docs/live-trip.md). A Help screen answers common questions. The app is ready for a closed test on Google Play, and [docs/pilot-launch.md](docs/pilot-launch.md) lists what the team does before and during the pilot. People sign up with their Ghana phone number and an SMS code, then say whether they are 18 or older. Riders under 18 need a parent to approve them by SMS code, and the parent gets an SMS for each booking. Approved drivers post rides; riders search and book, also with a weak connection. A safety screen has emergency numbers and a way to report problems (see docs/safety.md). People can delete their account in the app or on the web (see docs/privacy.md).
 
 To put the app on Google Play for testers, follow [docs/play-closed-test.md](docs/play-closed-test.md).
 

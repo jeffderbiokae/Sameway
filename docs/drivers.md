@@ -37,8 +37,9 @@ SameWay does not store licence numbers or ID photos.
 
    To decline someone, or to remove an approved driver, run the same line
    with `false` instead of `true`. This also ends their regular rides and
-   cancels every ride of theirs that has not left yet, so no rider is sent
-   to them again. Tell their riders yourself: the app does not send an SMS
+   cancels every ride of theirs that has not left yet or left in the last 3
+   hours (a trip under way), so no rider is sent to them again and their
+   live position stops. Tell their riders yourself: the app does not send an SMS
    for this yet.
 
 The driver sees their driving screen the next time they open **Drive**.
