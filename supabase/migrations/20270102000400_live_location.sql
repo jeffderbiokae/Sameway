@@ -21,8 +21,9 @@ alter table public.rides
   add constraint rides_pickup_after_start
     check (riders_picked_up_at is null or trip_started_at is not null);
 
--- Rows are already limited by the rides policies; these are the new columns.
-grant select (trip_started_at, riders_picked_up_at) on public.rides to authenticated;
+-- No column grant: anyone may read open rides, and these would tell them
+-- when a driver is on the road. The driver and booked riders get the state
+-- from public.get_driver_location() instead.
 
 -- How long a trip may share its position after "On my way".
 create function private.trip_sharing_hours()
@@ -100,7 +101,9 @@ declare
   v_uid uuid := private.require_user();
   v_ride public.rides;
 begin
-  select * into v_ride from public.rides where id = p_ride_id;
+  -- Locked so a position sent at the same moment as "Everyone picked up"
+  -- or a cancellation waits for it, and then sees that sharing has ended.
+  select * into v_ride from public.rides where id = p_ride_id for share;
   if not found or v_ride.driver_id <> v_uid then
     raise exception 'Ride not found' using errcode = 'P0002';
   end if;

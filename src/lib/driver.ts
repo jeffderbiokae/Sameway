@@ -28,8 +28,6 @@ export type MyRide = {
   seats_booked: number;
   price_per_seat_pesewas: number;
   status: 'scheduled' | 'cancelled' | 'completed';
-  trip_started_at: string | null;
-  riders_picked_up_at: string | null;
 };
 
 export type MyPlan = {
@@ -52,7 +50,7 @@ export type RiderOnRide = {
 
 const VEHICLE_COLUMNS = 'id, make, model, colour, plate, passenger_seats';
 const RIDE_COLUMNS =
-  'id, plan_id, origin_name, destination_name, departs_at, seats_offered, seats_booked, price_per_seat_pesewas, status, trip_started_at, riders_picked_up_at';
+  'id, plan_id, origin_name, destination_name, departs_at, seats_offered, seats_booked, price_per_seat_pesewas, status';
 const PLAN_COLUMNS =
   'id, origin_name, destination_name, departure_time, weekdays, seats_offered, price_per_seat_pesewas, status';
 
@@ -157,9 +155,12 @@ export async function postPlan(
   );
 }
 
-/** Rides the driver posted that have not left more than 2 hours ago. */
+/**
+ * Rides the driver posted that have not left more than 3 hours ago, so a
+ * trip under way can still be opened to press "Everyone picked up".
+ */
 export async function listMyRides(userId: string, now: Date = new Date()): Promise<MyRide[]> {
-  const since = new Date(now.getTime() - 2 * 3_600_000).toISOString();
+  const since = new Date(now.getTime() - 3 * 3_600_000).toISOString();
   return check<MyRide[]>(
     await supabase
       .from('rides')

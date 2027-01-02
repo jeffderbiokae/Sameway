@@ -10,7 +10,7 @@ import { listRidersOnRides } from '@/lib/driver';
 import { dataErrorMessage } from '@/lib/errors';
 import { getRide } from '@/lib/rider';
 import { formatDeparture } from '@/lib/time';
-import { finishPickup, startTrip } from '@/lib/trip';
+import { finishPickup, getDriverLocation, startTrip } from '@/lib/trip';
 import { useLoad } from '@/lib/use-load';
 import { useShareLocation, type SharingStatus } from '@/lib/use-share-location';
 import { colors } from '@/theme';
@@ -21,8 +21,13 @@ import { colors } from '@/theme';
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const info = useLoad(async () => {
-    const [ride, riders] = await Promise.all([getRide(id), listRidersOnRides([id])]);
-    return { ride, riders };
+    const [ride, riders, trip] = await Promise.all([
+      getRide(id),
+      listRidersOnRides([id]),
+      // Offline: treat as not started. Pressing On my way again is harmless.
+      getDriverLocation(id).catch(() => null),
+    ]);
+    return { ride, riders, trip };
   }, [id]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,8 +36,9 @@ export default function TripScreen() {
   const [phase, setPhase] = useState<'sharing' | 'done' | null>(null);
 
   const ride = info.data?.ride ?? null;
-  const started = phase === 'sharing' || (phase === null && !!ride?.trip_started_at);
-  const finished = phase === 'done' || (phase === null && !!ride?.riders_picked_up_at);
+  const serverState = info.data?.trip?.state ?? 'waiting';
+  const finished = phase === 'done' || (phase === null && serverState === 'done');
+  const started = phase === 'sharing' || (phase === null && serverState === 'on_the_way');
   const sharingRideId = ride && started && !finished ? ride.id : null;
   const onEnded = useCallback(() => setPhase('done'), []);
   const status = useShareLocation(sharingRideId, onEnded);
@@ -141,6 +147,12 @@ function SharingNote({ status }: { status: SharingStatus }) {
           </ErrorText>
           <TextButton label="Open settings" onPress={() => Linking.openSettings()} />
         </>
+      );
+    case 'cannot-send':
+      return (
+        <ErrorText>
+          Your position could not be sent for a while. Check your mobile data. SameWay keeps trying.
+        </ErrorText>
       );
     case 'location-off':
       return (

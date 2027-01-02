@@ -61,8 +61,6 @@ const RIDE = {
   seats_booked: 1,
   price_per_seat_pesewas: 1500,
   status: 'scheduled' as const,
-  trip_started_at: null,
-  riders_picked_up_at: null,
   driver_id: 'd1',
   driver: { display_name: 'Kwame' },
 };
@@ -75,6 +73,13 @@ beforeEach(() => {
     .mockResolvedValue([{ id: 'b1', ride_id: 'r1', seats: 1, rider: { display_name: 'Ama' } }]);
   loc.requestForegroundPermissionsAsync.mockResolvedValue({ granted: true } as never);
   loc.hasServicesEnabledAsync.mockResolvedValue(true);
+  t.getDriverLocation.mockResolvedValue({
+    state: 'waiting',
+    lat: null,
+    lng: null,
+    accuracy_m: null,
+    updated_at: null,
+  });
 });
 
 describe('trip helpers', () => {
@@ -127,6 +132,16 @@ describe('trip helpers', () => {
   });
 });
 
+function onTheWay() {
+  t.getDriverLocation.mockResolvedValue({
+    state: 'on_the_way',
+    lat: null,
+    lng: null,
+    accuracy_m: null,
+    updated_at: null,
+  });
+}
+
 describe('<TripScreen />', () => {
   test('explains first, then shares the position after "On my way"', async () => {
     let send: ((p: unknown) => void) | undefined;
@@ -154,9 +169,7 @@ describe('<TripScreen />', () => {
   test('"Everyone picked up" stops sharing', async () => {
     const remove = jest.fn();
     loc.watchPositionAsync.mockResolvedValue({ remove } as never);
-    jest
-      .mocked(rider.getRide)
-      .mockResolvedValue({ ...RIDE, trip_started_at: '2030-01-07T05:50:00Z' });
+    onTheWay();
     t.finishPickup.mockResolvedValue(undefined);
 
     await render(<TripScreen />);
@@ -168,9 +181,7 @@ describe('<TripScreen />', () => {
   });
 
   test('says so when location is not allowed', async () => {
-    jest
-      .mocked(rider.getRide)
-      .mockResolvedValue({ ...RIDE, trip_started_at: '2030-01-07T05:50:00Z' });
+    onTheWay();
     loc.requestForegroundPermissionsAsync.mockResolvedValue({ granted: false } as never);
     await render(<TripScreen />);
     expect(await screen.findByText(/may not use your location/)).toBeTruthy();
@@ -184,9 +195,7 @@ describe('<TripScreen />', () => {
       send = callback as (p: unknown) => void;
       return { remove } as never;
     });
-    jest
-      .mocked(rider.getRide)
-      .mockResolvedValue({ ...RIDE, trip_started_at: '2030-01-07T05:50:00Z' });
+    onTheWay();
     t.shareLocation.mockResolvedValue(false);
     await render(<TripScreen />);
     await waitFor(() => expect(send).toBeDefined());
@@ -195,6 +204,60 @@ describe('<TripScreen />', () => {
     });
     expect(await screen.findByText('Sharing has stopped')).toBeTruthy();
     expect(remove).toHaveBeenCalled();
+  });
+});
+
+describe('sharing keeps going', () => {
+  afterEach(() => jest.useRealTimers());
+
+  test('sends every 10 seconds when standing still, and warns after 3 failed sends', async () => {
+    jest.useFakeTimers();
+    let send: ((p: unknown) => void) | undefined;
+    loc.watchPositionAsync.mockImplementation(async (_opts, callback) => {
+      send = callback as (p: unknown) => void;
+      return { remove: jest.fn() } as never;
+    });
+    onTheWay();
+    t.shareLocation
+      .mockResolvedValueOnce(true)
+      .mockRejectedValue(new TypeError('Network request failed'));
+    await render(<TripScreen />);
+    await waitFor(() => expect(send).toBeDefined());
+    await act(async () => {
+      send!({ coords: { latitude: 5.61, longitude: -0.18, accuracy: 15 } });
+    });
+    expect(t.shareLocation).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 3; i++) {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+    }
+    expect(t.shareLocation).toHaveBeenCalledTimes(4);
+    expect(await screen.findByText(/could not be sent for a while/)).toBeTruthy();
+  });
+
+  test('tries again after the driver allows location in the settings', async () => {
+    const { AppState } = jest.requireActual('react-native');
+    const listeners: ((s: string) => void)[] = [];
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      fn: (s: string) => void,
+    ) => {
+      listeners.push(fn);
+      return { remove: jest.fn() };
+    }) as never);
+    onTheWay();
+    loc.requestForegroundPermissionsAsync
+      .mockResolvedValueOnce({ granted: false } as never)
+      .mockResolvedValue({ granted: true } as never);
+    loc.watchPositionAsync.mockResolvedValue({ remove: jest.fn() } as never);
+    await render(<TripScreen />);
+    expect(await screen.findByText(/may not use your location/)).toBeTruthy();
+    await act(async () => {
+      listeners.forEach((fn) => fn('active'));
+    });
+    await waitFor(() => expect(loc.watchPositionAsync).toHaveBeenCalled());
+    spy.mockRestore();
   });
 });
 

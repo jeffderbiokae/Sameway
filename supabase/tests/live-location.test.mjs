@@ -153,3 +153,13 @@ test('sharing before "On my way" does nothing', async () => {
   assert.equal(await share(driver.id, ride.id), false);
   assert.equal(await stored(ride.id), 0);
 });
+
+test('other users cannot read when a driver set off', async () => {
+  const { driver, ride } = await rideWithRider();
+  await start(driver.id, ride.id);
+  const stranger = await db.createUser();
+  await expectError(
+    call(stranger, 'select trip_started_at from public.rides where id = $1', [ride.id]),
+    '42501',
+  );
+});

@@ -292,9 +292,9 @@ function ComingRides({
           <Card key={ride.id}>
             <Body>{`${formatDeparture(ride.departs_at)}: ${ride.origin_name} to ${ride.destination_name}`}</Body>
             <Muted>{`${ride.seats_booked} of ${ride.seats_offered} seats booked${names ? `: ${names}` : ''}`}</Muted>
-            {canStartTrip(ride.departs_at) && !ride.riders_picked_up_at ? (
+            {canStartTrip(ride.departs_at) ? (
               <PrimaryButton
-                label={ride.trip_started_at ? 'Open the trip' : 'On my way'}
+                label="On my way"
                 onPress={() => router.push({ pathname: '/trip', params: { id: ride.id } })}
               />
             ) : null}

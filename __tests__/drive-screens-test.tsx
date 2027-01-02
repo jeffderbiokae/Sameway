@@ -72,8 +72,6 @@ describe('<DriveScreen />', () => {
         seats_booked: 2,
         price_per_seat_pesewas: 1500,
         status: 'scheduled',
-        trip_started_at: null,
-        riders_picked_up_at: null,
       },
     ]);
     d.listRidersOnRides.mockResolvedValue([
