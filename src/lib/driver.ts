@@ -155,9 +155,12 @@ export async function postPlan(
   );
 }
 
-/** Rides the driver posted that have not left more than 2 hours ago. */
+/**
+ * Rides the driver posted that have not left more than 3 hours ago, so a
+ * trip under way can still be opened to press "Everyone picked up".
+ */
 export async function listMyRides(userId: string, now: Date = new Date()): Promise<MyRide[]> {
-  const since = new Date(now.getTime() - 2 * 3_600_000).toISOString();
+  const since = new Date(now.getTime() - 3 * 3_600_000).toISOString();
   return check<MyRide[]>(
     await supabase
       .from('rides')

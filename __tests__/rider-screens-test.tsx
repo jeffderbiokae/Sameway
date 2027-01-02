@@ -3,7 +3,8 @@ import { router as mockRouter } from 'expo-router';
 
 import FindScreen from '@/app/find';
 import PlanScreen from '@/app/plan';
-import RideScreen, { mapLink } from '@/app/ride';
+import RideScreen from '@/app/ride';
+import { mapLink } from '@/lib/map-link';
 import TripsScreen from '@/app/trips';
 import * as rider from '@/lib/rider';
 
