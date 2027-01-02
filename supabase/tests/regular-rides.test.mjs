@@ -85,11 +85,12 @@ test('weekdays must be 1 to 7 with no repeats', async () => {
 test('the daily job makes one ride per day and is safe to run twice', async () => {
   const driver = await createDriver(db);
   const plan = await createPlan(db, driver);
-  // Plan starts tomorrow; 3 days ahead = tomorrow and the day after.
-  await materialise(3);
-  await materialise(3);
+  // Plan starts tomorrow. Making the plan already made its rides for the
+  // 7 days from today (tomorrow and the 5 days after), so the job adds none.
+  assert.equal(await materialise(7), 0);
+  assert.equal(await materialise(7), 0);
   const rides = await ridesOf(plan.id);
-  assert.equal(rides.length, 2);
+  assert.equal(rides.length, 6);
   for (const ride of rides) {
     assert.equal(ride.status, 'scheduled');
     assert.equal(ride.seats_offered, 3);
@@ -140,7 +141,7 @@ test('joining after rides exist books those rides straight away', async () => {
   const rides = await ridesOf(plan.id);
   assert.deepEqual(
     rides.map((r) => r.seats_booked),
-    [1, 1],
+    [1, 1, 1, 1, 1, 1],
   );
 });
 
@@ -173,8 +174,9 @@ test('a paused plan takes no new riders and makes no rides', async () => {
     [plan.id],
   );
   await expectError(join(await db.createUser(), plan.id), 'SW001');
-  await materialise(3);
-  assert.equal((await ridesOf(plan.id)).length, 0);
+  await materialise(7);
+  const rides = await ridesOf(plan.id);
+  assert.equal(rides.filter((r) => r.status === 'scheduled').length, 0);
 });
 
 test('leaving a regular ride cancels the coming seats and frees them', async () => {
@@ -192,7 +194,7 @@ test('leaving a regular ride cancels the coming seats and frees them', async () 
   const rides = await ridesOf(plan.id);
   assert.deepEqual(
     rides.map((r) => r.seats_booked),
-    [0, 0],
+    [0, 0, 0, 0, 0, 0],
   );
   // Someone else cannot end it.
   const standing2 = await join(await db.createUser(), plan.id);
@@ -295,10 +297,7 @@ test('pausing a plan cancels its coming rides and their seats', async () => {
   const rides = await ridesOf(plan.id);
   assert.deepEqual(
     rides.map((r) => [r.status, r.seats_booked]),
-    [
-      ['cancelled', 0],
-      ['cancelled', 0],
-    ],
+    Array.from({ length: 6 }, () => ['cancelled', 0]),
   );
   // The rider keeps their regular seat for when the plan starts again.
   const { rows } = await db.admin('select status from public.standing_bookings where id = $1', [

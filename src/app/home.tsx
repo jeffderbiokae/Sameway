@@ -1,12 +1,13 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { PrimaryButton } from '@/components/buttons';
+import { PrimaryButton, TextButton } from '@/components/buttons';
 import { Body, Heading } from '@/components/form-text';
 import { Screen } from '@/components/screen';
 import { useAuth } from '@/lib/auth';
 import { formatGhanaPhone } from '@/lib/phone';
 
-// The signed-in home screen. Stage 4 adds posting a ride, stage 5 finding one.
+// The signed-in home screen.
 export default function HomeScreen() {
   const { session, displayName, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -21,8 +22,8 @@ export default function HomeScreen() {
     <Screen>
       <Heading>{displayName ? `Hello, ${displayName}` : 'Hello'}</Heading>
       {phone ? <Body>{`Signed in with ${phone}.`}</Body> : null}
-      <Body>Posting and finding rides come next.</Body>
-      <PrimaryButton label="Sign out" onPress={handleSignOut} busy={busy} />
+      <PrimaryButton label="Drive with SameWay" onPress={() => router.push('/drive')} />
+      <TextButton label="Sign out" onPress={handleSignOut} disabled={busy} />
     </Screen>
   );
 }

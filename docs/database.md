@@ -16,6 +16,7 @@ new file.
 | `rides`             | One trip on one day, posted once or made from a ride plan                        |
 | `standing_bookings` | A rider's regular seat on a ride plan, on some or all of its days                |
 | `bookings`          | Seats for one rider on one ride                                                  |
+| `driver_requests`   | A person asking to drive, and whether the team approved them                     |
 
 Phone numbers stay in Supabase's own sign-in table (`auth.users`). They are
 not copied into `profiles`, so no other user can read them.
@@ -41,8 +42,9 @@ the main case.
    than the plan offers.
 3. Once a day, `materialise_ride_plans` turns each plan into real rides for
    the next 7 days and books a seat for every regular rider on their days.
-   Running it twice does no harm. The schedule for this job is set up in
-   stage 4.
+   Running it twice does no harm. It runs every night at 02:00 Accra time
+   (pg_cron). A new plan also gets its rides at once, and a plan restarted
+   after a pause opens its cancelled rides again with regular riders seated.
 4. A rider can still cancel a single day with `cancel_booking`, or stop
    altogether with `leave_ride_plan`.
 5. A driver can pause a plan (its coming rides are cancelled, regular riders
@@ -71,7 +73,7 @@ Every table has row-level security on. In short:
 | SameWay team (service role) | Everything                                                  | Everything, including driver approval                            |
 
 Riders never see other riders. Only the SameWay team can approve a driver,
-by setting `is_driver_approved` in the Supabase dashboard.
+with `private.approve_driver` in the SQL editor. See `docs/drivers.md`.
 
 ## Booking functions
 
