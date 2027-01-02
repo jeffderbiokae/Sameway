@@ -55,6 +55,7 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/supabase/",
+      "/site/",
       "/__tests__/support/"
     ],
     "setupFiles": [
