@@ -42,6 +42,15 @@ export default function RideScreen() {
   // One id per booking attempt. Pressing "Book" again after a dropped
   // connection sends the same id, so the rider never gets two bookings.
   const requestId = useRef<string | null>(null);
+  // Set once "Book" succeeds, so the form is gone at once, before the
+  // screen has finished loading the new seat on a slow connection.
+  const [justBooked, setJustBooked] = useState(false);
+
+  function pickSeats(n: number) {
+    // A different number of seats is a different request.
+    if (n !== seats) requestId.current = null;
+    setSeats(n);
+  }
 
   if (!info.data) {
     return (
@@ -76,6 +85,7 @@ export default function RideScreen() {
     try {
       await bookSeat(ride!.id, seats, requestId.current);
       requestId.current = null;
+      setJustBooked(true);
       info.reload();
     } catch (e) {
       setError(dataErrorMessage(e));
@@ -126,6 +136,18 @@ export default function RideScreen() {
           <ErrorText>{error}</ErrorText>
           <TextButton label="Cancel my seat" onPress={confirmCancel} />
         </>
+      ) : justBooked ? (
+        <>
+          <Subheading>Seat booked</Subheading>
+          {info.error ? (
+            <>
+              <ErrorText>{dataErrorMessage(info.error)}</ErrorText>
+              <PrimaryButton label="Load the details" onPress={info.reload} />
+            </>
+          ) : (
+            <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" />
+          )}
+        </>
       ) : left <= 0 ? (
         <Body>This ride is full.</Body>
       ) : (
@@ -138,7 +160,7 @@ export default function RideScreen() {
               label: String(i + 1),
             }))}
             selected={[seats]}
-            onToggle={setSeats}
+            onToggle={pickSeats}
           />
           <ErrorText>{error}</ErrorText>
           <PrimaryButton

@@ -134,6 +134,23 @@ describe('<RideScreen />', () => {
     expect(r.newRequestId).toHaveBeenCalledTimes(1);
   });
 
+  test('a new seat count is a new request, and the form goes away once booked', async () => {
+    r.getRide.mockResolvedValue(RIDE);
+    r.newRequestId.mockReturnValueOnce('req-1').mockReturnValueOnce('req-2');
+    r.bookSeat.mockRejectedValueOnce(new TypeError('Network request failed'));
+    r.bookSeat.mockResolvedValueOnce({ id: 'b1' });
+    // The reload after booking never finishes, like a very slow connection.
+    await render(<RideScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Book for GH₵15' }));
+    await screen.findByRole('alert');
+    r.getRide.mockReturnValue(new Promise(() => {}));
+    await fireEvent.press(screen.getByRole('radio', { name: '2' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Book for GH₵30' }));
+    expect(r.bookSeat).toHaveBeenNthCalledWith(2, 'r1', 2, 'req-2');
+    expect(await screen.findByText('Seat booked')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Book for/ })).toBeNull();
+  });
+
   test('after booking: shows the car and a map link', async () => {
     r.getRide.mockResolvedValue(RIDE);
     r.listMyBookings.mockResolvedValue([
