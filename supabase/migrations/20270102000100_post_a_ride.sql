@@ -59,7 +59,8 @@ with check (user_id = (select auth.uid()) and status = 'pending');
 -- The team approves or declines a driver with one call in the SQL editor:
 --   select private.approve_driver('<user id>', true);   -- approve
 --   select private.approve_driver('<user id>', false);  -- decline or remove
--- Removing approval does not cancel rides already posted.
+-- Removing approval ends the person's regular rides and cancels every ride
+-- of theirs that has not left yet, so riders are never sent to them again.
 create function private.approve_driver(p_user_id uuid, p_approve boolean)
 returns void
 language plpgsql
@@ -71,6 +72,26 @@ begin
   if not found then
     raise exception 'No such user' using errcode = 'P0002';
   end if;
+
+  if not p_approve then
+    -- Ending a plan cancels its coming rides and ends every regular seat
+    -- (see private.apply_plan_status_change).
+    update public.ride_plans set status = 'ended'
+    where driver_id = p_user_id and status <> 'ended';
+
+    -- One-off rides that have not left yet are cancelled too.
+    update public.bookings b
+    set status = 'cancelled_by_driver', cancelled_at = now()
+    from public.rides r
+    where b.ride_id = r.id
+      and r.driver_id = p_user_id
+      and r.status = 'scheduled'
+      and r.departs_at > now()
+      and b.status = 'confirmed';
+    update public.rides set status = 'cancelled'
+    where driver_id = p_user_id and status = 'scheduled' and departs_at > now();
+  end if;
+
   insert into public.driver_requests (user_id, usual_route, status)
   values (p_user_id, 'Added by the SameWay team',
           case when p_approve then 'approved' else 'declined' end::public.driver_request_status)
@@ -81,6 +102,51 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Make rides for one regular ride
+--
+-- Pausing a plan cancels its coming rides. Restarting it should open those
+-- again, but not the single days the driver cancelled on purpose. This flag
+-- says which rides the pause cancelled.
+-- ---------------------------------------------------------------------------
+
+alter table public.rides add column cancelled_by_pause boolean not null default false;
+
+create or replace function private.apply_plan_status_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status = old.status then
+    return null;
+  end if;
+
+  if new.status in ('paused', 'ended') then
+    update public.bookings b
+    set status = 'cancelled_by_driver', cancelled_at = now()
+    from public.rides r
+    where b.ride_id = r.id
+      and r.plan_id = new.id
+      and r.status = 'scheduled'
+      and r.departs_at > now()
+      and b.status = 'confirmed';
+
+    update public.rides
+    set status = 'cancelled', cancelled_by_pause = (new.status = 'paused')
+    where plan_id = new.id and status = 'scheduled' and departs_at > now();
+  end if;
+
+  if new.status = 'ended' then
+    update public.standing_bookings
+    set status = 'ended'
+    where plan_id = new.id and status = 'active';
+  end if;
+
+  return null;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 --
 -- The loop that used to sit inside materialise_ride_plans now works on one
 -- plan at a time, so the same code runs for the daily job and for a plan
@@ -112,6 +178,12 @@ begin
   -- Lock the plan so joins, leaves and the driver's changes wait for us.
   select * into v_plan from public.ride_plans where id = p_plan_id for update;
   if not found or v_plan.status <> 'active' then
+    return 0;
+  end if;
+  -- A driver whose approval was taken away gets no new rides.
+  if not exists (
+    select 1 from public.profiles where id = v_plan.driver_id and is_driver_approved
+  ) then
     return 0;
   end if;
 
@@ -146,9 +218,16 @@ begin
 
     if v_ride_id is null and p_revive then
       -- Pausing cancelled every booking on this ride, so it opens again empty.
+      -- Seats follow the plan as it is now: the driver may have changed it
+      -- during the pause.
       update public.rides
-      set status = 'scheduled'
-      where plan_id = v_plan.id and departs_at = v_departs and status = 'cancelled'
+      set status = 'scheduled',
+          cancelled_by_pause = false,
+          seats_offered = least(v_plan.seats_offered, v_car_seats)
+      where plan_id = v_plan.id
+        and departs_at = v_departs
+        and status = 'cancelled'
+        and cancelled_by_pause
       returning id into v_ride_id;
     end if;
 

@@ -202,3 +202,65 @@ test('the daily job does not reopen rides a driver cancelled one by one', async 
   const rides = await ridesOf(plan.id);
   assert.equal(rides[0].status, 'cancelled');
 });
+
+test('restarting a plan keeps single days the driver cancelled, and uses the new seat count', async () => {
+  const driver = await createDriver(db, { seats: 4 });
+  const plan = await createPlan(driver);
+  const {
+    rows: [first],
+  } = await db.admin('select id from public.rides where plan_id = $1 order by departs_at limit 1', [
+    plan.id,
+  ]);
+  await db.as('authenticated', driver.id, 'select public.cancel_ride($1)', [first.id]);
+  await setStatus(driver, plan.id, 'paused');
+  await db.as(
+    'authenticated',
+    driver.id,
+    'update public.ride_plans set seats_offered = 4 where id = $1',
+    [plan.id],
+  );
+  await setStatus(driver, plan.id, 'active');
+  const { rows } = await db.admin(
+    'select status, seats_offered from public.rides where plan_id = $1 order by departs_at',
+    [plan.id],
+  );
+  assert.equal(rows[0].status, 'cancelled');
+  assert.ok(rows.slice(1).every((r) => r.status === 'scheduled' && r.seats_offered === 4));
+});
+
+test('removing a driver ends their plans, cancels coming rides and stops new ones', async () => {
+  const driver = await createDriver(db);
+  const plan = await createPlan(driver);
+  const rider = await db.createUser();
+  await db.as('authenticated', rider, 'select public.join_ride_plan($1, 1::smallint, null)', [
+    plan.id,
+  ]);
+  await db.admin('select private.approve_driver($1, false)', [driver.id]);
+
+  const { rows: plans } = await db.admin('select status from public.ride_plans where id = $1', [
+    plan.id,
+  ]);
+  assert.equal(plans[0].status, 'ended');
+  const { rows: open } = await db.admin(
+    `select count(*)::int as n from public.rides where driver_id = $1 and status = 'scheduled'`,
+    [driver.id],
+  );
+  assert.equal(open[0].n, 0);
+  const { rows: seats } = await db.admin(
+    `select count(*)::int as n from public.bookings where rider_id = $1 and status = 'confirmed'`,
+    [rider],
+  );
+  assert.equal(seats[0].n, 0);
+  // They cannot post new plans either.
+  await expectError(createPlan(driver), '42501');
+});
+
+test('the daily job skips plans of drivers who are no longer approved', async () => {
+  const driver = await createDriver(db);
+  const plan = await createPlan(driver, { startsIn: 7 });
+  await db.admin('update public.profiles set is_driver_approved = false where id = $1', [
+    driver.id,
+  ]);
+  await db.as('service_role', null, 'select public.materialise_ride_plans(14)');
+  assert.equal((await ridesOf(plan.id)).length, 0);
+});

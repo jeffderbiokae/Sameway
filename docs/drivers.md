@@ -35,9 +35,11 @@ SameWay does not store licence numbers or ID photos.
    select private.approve_driver('paste-the-user-id-here', true);
    ```
 
-   To decline someone, or to stop an approved driver from posting new rides,
-   run the same line with `false` instead of `true`. Rides they already
-   posted stay; cancel those from the **rides** table if you need to.
+   To decline someone, or to remove an approved driver, run the same line
+   with `false` instead of `true`. This also ends their regular rides and
+   cancels every ride of theirs that has not left yet, so no rider is sent
+   to them again. Tell their riders yourself: the app does not send an SMS
+   for this yet.
 
 The driver sees their driving screen the next time they open **Drive**.
 
@@ -59,7 +61,8 @@ places your drivers use.
 
 Drivers can pause a regular ride (its coming rides are cancelled, riders
 keep their place and get their seats back when it starts again), end it
-(cannot be undone), or cancel one ride.
+(cannot be undone), or cancel one ride. A single day cancelled on purpose
+stays cancelled when a paused ride starts again.
 
 ## The nightly job
 
