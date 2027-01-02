@@ -8,7 +8,9 @@ The build plan, stage by stage: https://claude.ai/artifact/VCR4oSnReaqv5M997uBG9
 
 ## Status
 
-Stage 7 of 10: safety basics. People sign up with their Ghana phone number and an SMS code, then say whether they are 18 or older. Riders under 18 need a parent to approve them by SMS code, and the parent gets an SMS for each booking. Approved drivers post rides; riders search and book, also with a weak connection. A safety screen has emergency numbers and a way to report problems (see docs/safety.md).
+Stage 8 of 10: ready for a closed test on Google Play. People sign up with their Ghana phone number and an SMS code, then say whether they are 18 or older. Riders under 18 need a parent to approve them by SMS code, and the parent gets an SMS for each booking. Approved drivers post rides; riders search and book, also with a weak connection. A safety screen has emergency numbers and a way to report problems (see docs/safety.md). People can delete their account in the app or on the web (see docs/privacy.md).
+
+To put the app on Google Play for testers, follow [docs/play-closed-test.md](docs/play-closed-test.md).
 
 To make the real database, follow [docs/supabase-setup.md](docs/supabase-setup.md) once. To turn on sign-in by SMS, follow [docs/sms-setup.md](docs/sms-setup.md) once. Its part A lets you try sign-in for free with a test number.
 
@@ -70,6 +72,7 @@ Every change must pass these before it is merged. GitHub runs them by itself on 
 | `npm test`          | The tests in `__tests__/` pass (Jest)                |
 | `npm run check`     | All three of the above                               |
 | `npm run test:db`   | The database security tests in `supabase/tests/`     |
+| `npm run test:site` | The tests for the web pages in `site/`               |
 
 GitHub also checks that no passwords or keys were committed by mistake.
 
@@ -85,10 +88,16 @@ GitHub also checks that no passwords or keys were committed by mistake.
 | `supabase/migrations/`                      | Every change to the database, in order                |
 | `supabase/tests/`                           | Automatic tests for the database security rules       |
 | `supabase/functions/send-sms/`              | Sends sign-in codes by SMS through Arkesel            |
+| `supabase/functions/guardian/`              | Texts parents of riders under 18                      |
+| `supabase/functions/delete-account/`        | Deletes an account, from the app or the web page      |
+| `site/`                                     | Privacy policy and delete account web pages           |
 | `docs/`                                     | How the database works, security rules, setup steps   |
 | `.env.example`                              | The settings the app needs, with no real values       |
 | `app.json`                                  | App name, icon and Android settings                   |
+| `eas.json`                                  | How EAS builds the app for Google Play                |
+| `assets/store/`                             | Icon and feature graphic for the Play Store listing   |
 | `.github/workflows/checks.yml`              | The checks GitHub runs on every pull request          |
 | `.github/workflows/deploy-database.yml`     | Sends database changes to Supabase (started by hand)  |
-| `.github/workflows/deploy-sms-function.yml` | Sends the SMS function to Supabase (started by hand)  |
+| `.github/workflows/deploy-sms-function.yml` | Sends the Supabase functions (started by hand)        |
+| `.github/workflows/publish-web-pages.yml`   | Publishes the `site/` pages with GitHub Pages         |
 | `AGENTS.md`                                 | Notes for AI coding assistants working on this code   |

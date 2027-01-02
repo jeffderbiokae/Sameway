@@ -1,0 +1,8 @@
+# Settings for the secret scan in .github/workflows/checks.yml.
+# Gitleaks' normal rules apply; only the file below is skipped.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Made-up keys used only to test the web page build"
+paths = ['''^site/build\.test\.mjs$''']

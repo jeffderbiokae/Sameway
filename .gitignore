@@ -48,3 +48,9 @@ yarn-error.*
 # test coverage reports
 coverage/
 deno.lock
+
+# Built web pages (site/build.mjs)
+_site/
+
+# Google Play upload key for eas submit: never commit it
+google-service-account.json

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://*.supabase.co; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Delete your SameWay account</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <h1>Delete your SameWay account</h1>
+    <p>
+      SameWay is made by {{DEVELOPER_NAME}}. On this page you can delete your SameWay account
+      without the app. You can also do it in the app: Home, then Account and privacy, then Delete my
+      account.
+    </p>
+
+    <h2>What is deleted</h2>
+    <p>
+      Your name, phone number, age group, parent or guardian details, cars, rides, regular rides,
+      bookings, driver request and reports. They are deleted at once and cannot be brought back. See
+      the <a href="privacy.html">privacy policy</a> for what SMS and backup providers keep, and for
+      how long.
+    </p>
+    <p>
+      If you drive riders on a coming ride or a regular ride, cancel the ride or end the regular
+      ride in the app first, so they are told. If you can no longer use the app, email
+      <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a> from any address with your phone
+      number, and the SameWay team will call that number to check it is you, then delete the
+      account.
+    </p>
+
+    <noscript>
+      <p class="error">
+        This page needs JavaScript. Or email {{CONTACT_EMAIL}} and we will delete your account.
+      </p>
+    </noscript>
+
+    <section id="step-phone">
+      <h2>1. Your phone number</h2>
+      <p>We send a 6-digit code by SMS to the number you signed up with.</p>
+      <label for="phone">Phone number</label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="024 123 4567" />
+      <p id="phone-error" class="error" role="alert"></p>
+      <button id="send-code" type="button">Send code</button>
+    </section>
+
+    <section id="step-code" hidden>
+      <h2>2. The code from the SMS</h2>
+      <label for="code">6-digit code</label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+      <p id="code-error" class="error" role="alert"></p>
+      <button id="check-code" type="button">Check code</button>
+    </section>
+
+    <section id="step-confirm" hidden>
+      <h2>3. Delete the account</h2>
+      <p id="who"></p>
+      <p>This cannot be undone.</p>
+      <p id="delete-error" class="error" role="alert"></p>
+      <button id="delete" class="danger" type="button">Yes, delete my account</button>
+    </section>
+
+    <section id="step-done" hidden>
+      <h2>Your account is deleted</h2>
+      <p>Thank you for using SameWay. You can sign up again at any time with the same number.</p>
+    </section>
+
+    <script src="vendor/supabase.js"></script>
+    <script src="config.js"></script>
+    <script src="delete-account.js"></script>
+  </body>
+</html>

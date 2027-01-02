@@ -12,7 +12,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "check": "npm run typecheck && npm run lint && npm test",
-    "test:db": "node --test --test-concurrency=4 supabase/tests/*.test.mjs"
+    "test:db": "node --test --test-concurrency=4 supabase/tests/*.test.mjs",
+    "test:site": "node --test site/*.test.mjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -54,6 +55,7 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/supabase/",
+      "/site/",
       "/__tests__/support/"
     ],
     "setupFiles": [

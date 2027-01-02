@@ -1,12 +1,14 @@
-# Sends the two SMS functions to the real SameWay Supabase project:
+# Sends SameWay's Supabase functions to the real SameWay Supabase project:
 #   - send-sms: Supabase calls it to deliver sign-in codes through Arkesel.
-#   - guardian: the app calls it to text parents of riders under 18. It never runs by itself: Jeff starts it from the Actions
-# tab on GitHub, and only from the main branch.
+#   - guardian: the app calls it to text parents of riders under 18.
+#   - delete-account: the app and the web page call it to delete an account.
+# It never runs by itself: Jeff starts it from the Actions tab on GitHub, and
+# only from the main branch.
 #
 # It uses two of the repository secrets the database deploy already uses.
 # The function's own secrets (the Arkesel key and the hook secret) are set in
 # the Supabase dashboard, not here. See docs/sms-setup.md.
-name: Deploy SMS functions
+name: Deploy Supabase functions
 
 on:
   workflow_dispatch:
@@ -60,3 +62,11 @@ jobs:
         run: >-
           npx --yes "$SUPABASE_CLI" functions deploy guardian
           --remote="$SUPABASE_PROJECT_REF" --use-api --yes
+
+      # delete-account checks the sign-in token itself, so that the web
+      # page's CORS check (which carries no token) reaches it. It refuses
+      # every request without a valid token.
+      - name: Deploy the delete-account function
+        run: >-
+          npx --yes "$SUPABASE_CLI" functions deploy delete-account
+          --remote="$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
