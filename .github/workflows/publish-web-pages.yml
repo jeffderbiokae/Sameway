@@ -1,0 +1,73 @@
+# Publishes SameWay's public web pages (the site/ folder) with GitHub Pages:
+# the privacy policy and the page for deleting an account without the app.
+# Google Play needs both links. The pages end up at
+# https://jeffderbiokae.github.io/Sameway/
+#
+# It runs when site/ changes on main, or by hand from the Actions tab.
+# Set-up (once) is in docs/play-closed-test.md, part B.
+name: Publish web pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/publish-web-pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-web-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The project address is not secret (the app holds it too). It is
+      # made from the project ref secret the database deploy already uses.
+      SAMEWAY_SUPABASE_URL: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
+      SAMEWAY_PUBLISHABLE_KEY: ${{ vars.SAMEWAY_PUBLISHABLE_KEY }}
+      SAMEWAY_CONTACT_EMAIL: ${{ vars.SAMEWAY_CONTACT_EMAIL }}
+      SAMEWAY_DEVELOPER_NAME: ${{ vars.SAMEWAY_DEVELOPER_NAME }}
+      SAMEWAY_BACKUP_DAYS: ${{ vars.SAMEWAY_BACKUP_DAYS }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Build the pages
+        run: node site/build.mjs
+
+      - name: Set up GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload the pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v5

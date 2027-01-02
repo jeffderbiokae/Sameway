@@ -40,6 +40,9 @@ jobs:
       - name: Tests
         run: npm test -- --ci
 
+      - name: Web page tests
+        run: npm run test:site
+
       - name: Known security problems in packages (high or critical)
         run: npm audit --audit-level=high
 
@@ -62,6 +65,9 @@ jobs:
 
       - name: Type check the guardian function
         run: deno check --node-modules-dir=none supabase/functions/guardian/index.ts
+
+      - name: Type check the delete-account function
+        run: deno check --node-modules-dir=none supabase/functions/delete-account/index.ts
 
   # Builds an empty database, applies every migration in supabase/migrations,
   # and runs the security tests in supabase/tests against it.

@@ -73,5 +73,5 @@ cancelling for free.
 
 The `guardian` function uses the same Arkesel secrets as `send-sms` (see
 `docs/sms-setup.md`). After merging, run **Deploy database** and then
-**Deploy SMS functions** from the Actions tab. The second one now deploys
+**Deploy Supabase functions** from the Actions tab. The second one now deploys
 both functions.

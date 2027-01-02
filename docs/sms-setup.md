@@ -35,8 +35,10 @@ Try it:
 3. Type `123456`. The app asks for your name, then shows "Hello" and your
    name.
 
-Delete the test number before real riders use the app (stage 8). Anyone
-who knows it can sign in to that test account.
+Before real riders use the app, change the test code from `123456` to 6
+digits only you know. Google's reviewers need the number and code to look
+at the app (see `docs/play-closed-test.md`, part E). Anyone who knows them
+can sign in to that test account.
 
 ## B. Make an Arkesel account (20 minutes, then a wait for approval)
 
@@ -59,9 +61,10 @@ who knows it can sign in to that test account.
 Do this after the stage 3 pull request is merged.
 
 1. Open https://github.com/jeffderbiokae/Sameway/actions.
-2. On the left, press **Deploy SMS functions** (called **Deploy SMS
-   function** before stage 7). From stage 7 it also sends the `guardian`
-   function, which texts parents of riders under 18.
+2. On the left, press **Deploy Supabase functions** (called **Deploy SMS
+   function** before stage 7 and **Deploy SMS functions** in stage 7). From
+   stage 7 it also sends the `guardian` function, which texts parents of
+   riders under 18, and from stage 8 the `delete-account` function.
 3. Press **Run workflow**, leave the branch as `main`, and press the green
    **Run workflow** button.
 4. Wait for a green tick (about a minute). If you see a red cross, open the
