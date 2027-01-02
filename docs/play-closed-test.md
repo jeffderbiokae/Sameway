@@ -155,7 +155,8 @@ who has them can sign in to that account.
 **Content rating:** fill in the questionnaire honestly. SameWay has no
 violence, sex, gambling or drugs. Answer **Yes** where it asks whether
 users can interact or share information (riders and drivers see each
-other's names), and **No** to sharing location.
+other's names), and **Yes** to sharing location (drivers share their position with their
+riders during pickup).
 
 **Target audience:** tick **13 to 15**, **16 to 17** and **18 and over**.
 Do not tick anything under 13. Answer that the app is not designed for
@@ -170,18 +171,20 @@ children under 13.
 - Data types collected (none are **shared**: Supabase and Arkesel work for
   SameWay, and Google counts such service providers as not sharing):
 
-  | Data type                       | What it is in SameWay                            | Required?                   | Purposes                              |
-  | ------------------------------- | ------------------------------------------------ | --------------------------- | ------------------------------------- |
-  | Personal info: Name             | The name you choose                              | Required                    | App functionality, Account management |
-  | Personal info: Phone number     | Sign-in number; a parent's number for under-18s  | Required                    | App functionality, Account management |
-  | Personal info: Other info       | Age group (18 or over, or under 18); car details | Required (car only drivers) | App functionality, Fraud prevention   |
-  | Messages: Other in-app messages | Reports sent to the SameWay team                 | Optional                    | App functionality, Fraud prevention   |
-  | App activity: Other actions     | Rides posted and seats booked                    | Required                    | App functionality                     |
+  | Data type                       | What it is in SameWay                              | Required?                     | Purposes                              |
+  | ------------------------------- | -------------------------------------------------- | ----------------------------- | ------------------------------------- |
+  | Personal info: Name             | The name you choose                                | Required                      | App functionality, Account management |
+  | Personal info: Phone number     | Sign-in number; a parent's number for under-18s    | Required                      | App functionality, Account management |
+  | Personal info: Other info       | Age group (18 or over, or under 18); car details   | Required (car only drivers)   | App functionality, Fraud prevention   |
+  | Messages: Other in-app messages | Reports sent to the SameWay team                   | Optional                      | App functionality, Fraud prevention   |
+  | App activity: Other actions     | Rides posted and seats booked                      | Required                      | App functionality                     |
+  | Location: Precise location      | Drivers only, from On my way to Everyone picked up | Optional (drivers can refuse) | App functionality                     |
 
-  Every type is **processed ephemerally: No** (it is stored), and collected
-  **from the user**, not automatically. SameWay does not collect location
-  in stage 8. Stage 9 (live driver map) adds location, and this form must
-  be updated then.
+  Every type is **processed ephemerally: No** (it is stored). Location is
+  not shared: riders see it because the driver pressed On my way, which
+  Google counts as a transfer the user started. SameWay asks only for
+  location while the app is open, never in the background, so Play's
+  background location form does not apply.
 
 **Government apps, financial features, health, news:** No to each.
 

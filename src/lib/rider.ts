@@ -25,6 +25,10 @@ export type FoundRide = {
   seats_booked: number;
   price_per_seat_pesewas: number;
   status: 'scheduled' | 'cancelled' | 'completed';
+  /** Set when the driver pressed "On my way" (stage 9). */
+  trip_started_at?: string | null;
+  /** Set when the driver pressed "Everyone picked up". */
+  riders_picked_up_at?: string | null;
   driver_id: string;
   driver: Driver;
 };
@@ -71,7 +75,7 @@ export type Points = {
 };
 
 const AREA = 'origin_area_lat, origin_area_lng, destination_area_lat, destination_area_lng';
-export const RIDE_COLUMNS = `id, plan_id, origin_name, destination_name, ${AREA}, departs_at, seats_offered, seats_booked, price_per_seat_pesewas, status, driver_id, driver:profiles!rides_driver_id_fkey(display_name)`;
+export const RIDE_COLUMNS = `id, plan_id, origin_name, destination_name, ${AREA}, departs_at, seats_offered, seats_booked, price_per_seat_pesewas, status, trip_started_at, riders_picked_up_at, driver_id, driver:profiles!rides_driver_id_fkey(display_name)`;
 export const PLAN_COLUMNS = `id, origin_name, destination_name, ${AREA}, departure_time, weekdays, seats_offered, price_per_seat_pesewas, status, driver_id, driver:profiles!ride_plans_driver_id_fkey(display_name)`;
 
 // How far from the chosen places a ride may start and end: about 3 km.

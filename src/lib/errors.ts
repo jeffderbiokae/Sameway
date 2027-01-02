@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   SW008: 'Your age is already saved. Ask the SameWay team to change it.',
   SW009: 'No code is waiting, or too many wrong codes. Send a new code.',
   SW010: 'Cancel your coming rides and end your regular rides with riders first, so they are told.',
+  SW011: 'On my way works from 2 hours before the ride until 3 hours after.',
   '23505': 'That is already saved.',
   '42501': 'You are not allowed to do that.',
   P0002: 'That could not be found. It may have been cancelled.',

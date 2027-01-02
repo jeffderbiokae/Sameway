@@ -4,11 +4,13 @@ import { ActivityIndicator, Alert, Linking, Share } from 'react-native';
 
 import { PrimaryButton, TextButton } from '@/components/buttons';
 import { Chips } from '@/components/chips';
+import { DriverNearby } from '@/components/driver-nearby';
 import { Body, ErrorText, Heading, Muted, Subheading } from '@/components/form-text';
 import { SavedNote } from '@/components/saved-note';
 import { Screen } from '@/components/screen';
 import { useAuth } from '@/lib/auth';
 import { dataErrorMessage, isNetworkError } from '@/lib/errors';
+import { mapLink } from '@/lib/map-link';
 import { formatPrice } from '@/lib/money';
 import {
   bookSeat,
@@ -22,6 +24,7 @@ import {
 import { useOutbox } from '@/lib/outbox';
 import { notifyGuardian, tripShareText } from '@/lib/safety';
 import { formatDeparture } from '@/lib/time';
+import { canStartTrip } from '@/lib/trip';
 import { useLoad } from '@/lib/use-load';
 import { colors } from '@/theme';
 
@@ -172,6 +175,12 @@ export default function RideScreen() {
           {car ? (
             <Body>{`Look for a ${car.colour} ${car.make} ${car.model}, ${car.plate}.`}</Body>
           ) : null}
+          {canStartTrip(ride.departs_at) ? (
+            <DriverNearby
+              rideId={ride.id}
+              pickup={points ? { lat: points.origin_lat, lng: points.origin_lng } : null}
+            />
+          ) : null}
           {points ? (
             <TextButton
               label="Show the pickup point on a map"
@@ -243,9 +252,4 @@ export default function RideScreen() {
       )}
     </Screen>
   );
-}
-
-/** Opens the phone's map app at a point. Uses data only when pressed. */
-export function mapLink(lat: number, lng: number): string {
-  return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
 }

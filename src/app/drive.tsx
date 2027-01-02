@@ -25,6 +25,7 @@ import {
 import { dataErrorMessage } from '@/lib/errors';
 import { formatPrice } from '@/lib/money';
 import { formatDeparture, formatWeekdays } from '@/lib/time';
+import { canStartTrip } from '@/lib/trip';
 import { useLoad } from '@/lib/use-load';
 import { colors } from '@/theme';
 
@@ -291,6 +292,12 @@ function ComingRides({
           <Card key={ride.id}>
             <Body>{`${formatDeparture(ride.departs_at)}: ${ride.origin_name} to ${ride.destination_name}`}</Body>
             <Muted>{`${ride.seats_booked} of ${ride.seats_offered} seats booked${names ? `: ${names}` : ''}`}</Muted>
+            {canStartTrip(ride.departs_at) && !ride.riders_picked_up_at ? (
+              <PrimaryButton
+                label={ride.trip_started_at ? 'Open the trip' : 'On my way'}
+                onPress={() => router.push({ pathname: '/trip', params: { id: ride.id } })}
+              />
+            ) : null}
             <TextButton label="Cancel this ride" onPress={() => confirmCancel(ride)} />
           </Card>
         );

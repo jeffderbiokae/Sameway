@@ -67,6 +67,7 @@ function RootNavigator() {
           <Stack.Screen name="guardian" options={{ headerShown: true, title: 'Parent approval' }} />
           <Stack.Screen name="safety" options={{ headerShown: true, title: 'Safety' }} />
           <Stack.Screen name="account" options={{ headerShown: true, title: 'Your account' }} />
+          <Stack.Screen name="trip" options={{ headerShown: true, title: 'On the way' }} />
         </Stack.Protected>
       </Stack>
     </OutboxProvider>

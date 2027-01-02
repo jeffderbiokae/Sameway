@@ -28,6 +28,8 @@ export type MyRide = {
   seats_booked: number;
   price_per_seat_pesewas: number;
   status: 'scheduled' | 'cancelled' | 'completed';
+  trip_started_at: string | null;
+  riders_picked_up_at: string | null;
 };
 
 export type MyPlan = {
@@ -50,7 +52,7 @@ export type RiderOnRide = {
 
 const VEHICLE_COLUMNS = 'id, make, model, colour, plate, passenger_seats';
 const RIDE_COLUMNS =
-  'id, plan_id, origin_name, destination_name, departs_at, seats_offered, seats_booked, price_per_seat_pesewas, status';
+  'id, plan_id, origin_name, destination_name, departs_at, seats_offered, seats_booked, price_per_seat_pesewas, status, trip_started_at, riders_picked_up_at';
 const PLAN_COLUMNS =
   'id, origin_name, destination_name, departure_time, weekdays, seats_offered, price_per_seat_pesewas, status';
 
