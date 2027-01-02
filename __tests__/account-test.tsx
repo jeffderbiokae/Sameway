@@ -42,6 +42,11 @@ describe('deleteMyAccount', () => {
     expect(mockInvoke).toHaveBeenCalledWith('delete-account', { body: {} });
   });
 
+  test('an account that is already gone counts as deleted', async () => {
+    mockInvoke.mockResolvedValueOnce({ data: null, error: { context: { status: 401 } } });
+    await expect(deleteMyAccount()).resolves.toBeUndefined();
+  });
+
   test('says how many rides still have riders', async () => {
     mockInvoke.mockResolvedValueOnce(conflict(2));
     await expect(deleteMyAccount()).rejects.toEqual(new RidesStillBookedError(2));
@@ -80,7 +85,7 @@ describe('<AccountScreen />', () => {
     await render(<AccountScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Yes, delete my account' }));
-    expect(await screen.findByText(/Cancel it first/)).toBeTruthy();
+    expect(await screen.findByText(/Cancel the ride or end the regular ride first/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Go to my rides' })).toBeTruthy();
     expect(mockAuth.signOut).not.toHaveBeenCalled();
   });

@@ -104,3 +104,100 @@ test('app users cannot call the deletion check', async () => {
     '42501',
   );
 });
+
+test('a driver with a regular rider cannot be deleted until the regular ride ends', async () => {
+  const driver = await createDriver(db);
+  const {
+    rows: [plan],
+  } = await db.as(
+    'authenticated',
+    driver.id,
+    `insert into public.ride_plans (driver_id, vehicle_id, origin_name, origin_lat, origin_lng,
+       destination_name, destination_lat, destination_lng, weekdays, departure_time,
+       seats_offered, price_per_seat_pesewas, starts_on)
+     values ($1, $2, 'Madina', 5.6837, -0.1657, 'Accra Central', 5.5502, -0.2174,
+       '{1,2,3,4,5,6,7}', '06:30', 3, 1500, current_date + 30)
+     returning id`,
+    [driver.id, driver.vehicleId],
+  );
+  const rider = await db.createUser();
+  await db.as('authenticated', rider, 'select public.join_ride_plan($1, 1::smallint)', [plan.id]);
+  await expectError(deleteUser(driver.id), 'SW010');
+  await db.as(
+    'authenticated',
+    driver.id,
+    `update public.ride_plans set status = 'ended' where id = $1`,
+    [plan.id],
+  );
+  await deleteUser(driver.id);
+  assert.equal(await count('select count(*) from public.profiles where id = $1', [driver.id]), 0);
+});
+
+test('a ride that left an hour ago with riders still blocks the delete', async () => {
+  const driver = await createDriver(db);
+  const ride = await postRide(db, driver);
+  const rider = await db.createUser();
+  await book(rider, ride.id);
+  await db.admin(`update public.rides set departs_at = now() - interval '1 hour' where id = $1`, [
+    ride.id,
+  ]);
+  await expectError(deleteUser(driver.id), 'SW010');
+});
+
+test('open reports that involve someone are kept after they are deleted', async () => {
+  const driver = await createDriver(db, { name: 'Kwame' });
+  const ride = await postRide(db, driver);
+  const rider = await db.createUser({ name: 'Ama' });
+  await book(rider, ride.id);
+  await db.as(
+    'authenticated',
+    rider,
+    `insert into public.reports (ride_id, message) values ($1, 'The driver was rude to me.')`,
+    [ride.id],
+  );
+  await db.admin(`update auth.users set phone = '233241112222' where id = $1`, [driver.id]);
+  await db.as('authenticated', driver.id, 'select public.cancel_ride($1)', [ride.id]);
+
+  const { rows } = await db.as(
+    'service_role',
+    null,
+    'select public.archive_account_reports($1) as kept',
+    [driver.id],
+  );
+  assert.equal(rows[0].kept, true);
+  await deleteUser(driver.id);
+
+  const {
+    rows: [copy],
+  } = await db.admin('select * from private.deletion_archive where deleted_user_id = $1', [
+    driver.id,
+  ]);
+  assert.equal(copy.phone, '233241112222');
+  assert.equal(copy.display_name, 'Kwame');
+  assert.equal(copy.reports[0].message, 'The driver was rude to me.');
+  assert.equal(copy.reports[0].role, 'drove the ride');
+  assert.equal(copy.reports[0].ride.from, 'Madina');
+});
+
+test('nothing is kept for someone with no open reports', async () => {
+  const user = await db.createUser();
+  const { rows } = await db.as(
+    'service_role',
+    null,
+    'select public.archive_account_reports($1) as kept',
+    [user],
+  );
+  assert.equal(rows[0].kept, false);
+});
+
+test('app users cannot read the archive or call the archive function', async () => {
+  const user = await db.createUser();
+  await expectError(
+    db.as('authenticated', user, 'select * from private.deletion_archive'),
+    '42501',
+  );
+  await expectError(
+    db.as('authenticated', user, 'select public.archive_account_reports($1)', [user]),
+    '42501',
+  );
+});

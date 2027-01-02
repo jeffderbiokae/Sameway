@@ -112,7 +112,9 @@
     busy(button, true);
     client.functions.invoke('delete-account', { body: {} }).then(
       function (result) {
-        if (!result.error) {
+        var status = result.error && result.error.context && result.error.context.status;
+        // 401: the account is already gone (an earlier try deleted it).
+        if (!result.error || status === 401) {
           client.auth.signOut({ scope: 'local' });
           show('step-done');
           return;
@@ -121,7 +123,7 @@
         var status = result.error.context && result.error.context.status;
         el('delete-error').textContent =
           status === 409
-            ? 'You still drive a coming ride with booked riders. Cancel it in the app first, so they are told, then try again.'
+            ? 'You still drive riders on a coming ride or a regular ride. Cancel or end it in the app first, so they are told, then try again.'
             : 'Your account could not be deleted. Please try again, or email the SameWay team.';
       },
       function () {

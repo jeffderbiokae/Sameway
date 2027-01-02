@@ -10,10 +10,16 @@ export class RidesStillBookedError extends Error {
   }
 }
 
+/**
+ * Deletes the signed-in person's account. Also returns normally when the
+ * account is already gone: an earlier try may have deleted it and then lost
+ * its answer on a weak connection, so the sign-in is no longer valid (401).
+ */
 export async function deleteMyAccount(): Promise<void> {
   const { error } = await supabase.functions.invoke('delete-account', { body: {} });
   if (!error) return;
   const context = (error as { context?: Response }).context;
+  if (context?.status === 401) return;
   if (context?.status === 409) {
     let rides = 1;
     try {

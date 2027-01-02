@@ -38,8 +38,8 @@ export default function AccountScreen() {
         setRidesBooked(true);
         setError(
           e.rides === 1
-            ? 'You still drive a coming ride with booked riders. Cancel it first, so they are told.'
-            : `You still drive ${e.rides} coming rides with booked riders. Cancel them first, so they are told.`,
+            ? 'You still drive riders on a coming ride or a regular ride. Cancel the ride or end the regular ride first, so they are told.'
+            : `You still drive riders on ${e.rides} coming rides or regular rides. Cancel them or end them first, so the riders are told.`,
         );
       } else if (isNetworkError(e)) {
         setError('No connection. Check your mobile data or Wi-Fi and try again.');
@@ -63,8 +63,8 @@ export default function AccountScreen() {
           reports from SameWay. It cannot be undone.
         </Body>
         <Muted>
-          If you drive a coming ride with booked riders, cancel it first. You can sign up again
-          later with the same number.
+          If you drive a coming ride or a regular ride with riders, cancel or end it first. You can
+          sign up again later with the same number.
         </Muted>
       </Card>
       <ErrorText>{error}</ErrorText>

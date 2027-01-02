@@ -4,7 +4,8 @@
 //
 // It takes no input: the account deleted is always the one whose sign-in
 // token comes with the request. The database refuses (SW010) while the
-// person still drives a coming ride with booked riders.
+// person still drives riders (see the account deletion migration). Open
+// safety reports that involve the person are kept for 180 days first.
 //
 // Deployed with --no-verify-jwt so the web page's CORS check (OPTIONS, which
 // carries no token) reaches this code. The token is checked here instead,
@@ -44,6 +45,13 @@ Deno.serve(async (req) => {
   if (typeof blockers === 'number' && blockers > 0) {
     return reply(409, { code: 'SW010', rides: blockers });
   }
+
+  // Keep a copy of open safety reports that involve this person. If the
+  // delete below then fails, the copy is harmless and goes after 180 days.
+  const { error: archiveError } = await admin.rpc('archive_account_reports', {
+    p_user_id: user.id,
+  });
+  if (archiveError) return reply(500, { error: 'Could not delete the account' });
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
   if (deleteError) {
