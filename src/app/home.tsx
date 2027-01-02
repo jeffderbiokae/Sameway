@@ -22,7 +22,9 @@ export default function HomeScreen() {
     <Screen>
       <Heading>{displayName ? `Hello, ${displayName}` : 'Hello'}</Heading>
       {phone ? <Body>{`Signed in with ${phone}.`}</Body> : null}
-      <PrimaryButton label="Drive with SameWay" onPress={() => router.push('/drive')} />
+      <PrimaryButton label="Find a ride" onPress={() => router.push('/find')} />
+      <PrimaryButton label="My trips" onPress={() => router.push('/trips')} />
+      <TextButton label="Drive with SameWay" onPress={() => router.push('/drive')} />
       <TextButton label="Sign out" onPress={handleSignOut} disabled={busy} />
     </Screen>
   );

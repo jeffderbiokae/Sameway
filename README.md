@@ -8,7 +8,7 @@ The build plan, stage by stage: https://claude.ai/artifact/VCR4oSnReaqv5M997uBG9
 
 ## Status
 
-Stage 4 of 10: post a ride. People sign up or log in with their Ghana phone number and a 6-digit code sent by SMS. Anyone can ask to drive; once the SameWay team approves them, they add a car and post one-off or regular rides. Finding and booking rides comes in stage 5.
+Stage 5 of 10: find and book a ride. People sign up with their Ghana phone number and an SMS code. Approved drivers add a car and post one-off or regular rides. Riders search between two places on a day, book seats on a ride, or take a regular seat on the days they travel, and see their trips. Working on a weak connection comes in stage 6.
 
 To make the real database, follow [docs/supabase-setup.md](docs/supabase-setup.md) once. To turn on sign-in by SMS, follow [docs/sms-setup.md](docs/sms-setup.md) once. Its part A lets you try sign-in for free with a test number.
 

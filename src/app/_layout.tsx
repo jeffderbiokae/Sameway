@@ -46,6 +46,10 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !needsName}>
         <Stack.Screen name="home" />
+        <Stack.Screen name="find" options={{ headerShown: true, title: 'Find a ride' }} />
+        <Stack.Screen name="ride" options={{ headerShown: true, title: 'Ride' }} />
+        <Stack.Screen name="plan" options={{ headerShown: true, title: 'Regular ride' }} />
+        <Stack.Screen name="trips" options={{ headerShown: true, title: 'My trips' }} />
         <Stack.Screen name="drive" options={{ headerShown: true, title: 'Drive' }} />
         <Stack.Screen name="add-car" options={{ headerShown: true, title: 'Add a car' }} />
         <Stack.Screen name="post-ride" options={{ headerShown: true, title: 'Post a ride' }} />
