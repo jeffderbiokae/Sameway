@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
+import { fetchWithRetry } from '@/lib/network';
+
 // The connection to SameWay's Supabase project.
 //
 // The two values come from the .env file (see .env.example). Both are safe
@@ -27,6 +29,8 @@ if (publishableKey.startsWith('sb_secret_')) {
 }
 
 export const supabase = createClient(url, publishableKey, {
+  // Time limits and safe retries for a weak mobile connection (network.ts).
+  global: { fetch: fetchWithRetry },
   auth: {
     // Keeps people signed in after they close the app. The session is
     // stored in the app's private storage on the phone.

@@ -33,8 +33,9 @@ const CAR = {
   passenger_seats: 3,
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await jest.requireActual('@/lib/cache').clearCache();
   d.listMyVehicles.mockResolvedValue([CAR]);
   d.listMyRides.mockResolvedValue([]);
   d.listMyPlans.mockResolvedValue([]);
@@ -89,6 +90,18 @@ describe('<DriveScreen />', () => {
     await render(<DriveScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Add a car' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/add-car');
+  });
+
+  test('offline with a saved copy: shows the saved cars and rides', async () => {
+    const { writeCache } = jest.requireActual('@/lib/cache');
+    await writeCache('driver-status:u1', { approved: true, request: null });
+    await writeCache('drive:u1', { cars: [CAR], rides: [], plans: [], riders: [] });
+    const offline = new TypeError('Network request failed');
+    d.getDriverStatus.mockRejectedValue(offline);
+    d.listMyVehicles.mockRejectedValue(offline);
+    await render(<DriveScreen />);
+    expect(await screen.findByText('Silver Toyota Corolla')).toBeOnTheScreen();
+    expect(screen.getByText(/^Saved copy from/)).toBeOnTheScreen();
   });
 
   test('shows a plain message when offline', async () => {

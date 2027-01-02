@@ -7,9 +7,11 @@ import { PrimaryButton } from '@/components/buttons';
 import { Chips } from '@/components/chips';
 import { Body, ErrorText, Heading, Muted, Subheading } from '@/components/form-text';
 import { PlacePicker } from '@/components/place-picker';
+import { SavedNote } from '@/components/saved-note';
 import { Screen } from '@/components/screen';
 import { useAuth } from '@/lib/auth';
-import { dataErrorMessage } from '@/lib/errors';
+import { readCache, writeCache } from '@/lib/cache';
+import { dataErrorMessage, isNetworkError } from '@/lib/errors';
 import { formatPrice } from '@/lib/money';
 import type { Place } from '@/lib/places';
 import { findPlans, findRides, type FoundPlan, type FoundRide } from '@/lib/rider';
@@ -26,6 +28,7 @@ export default function FindScreen() {
   const [days] = useState(() => nextDays(7));
   const [day, setDay] = useState(days[0] ?? '');
   const [results, setResults] = useState<Results | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,14 +39,25 @@ export default function FindScreen() {
     }
     setError(null);
     setBusy(true);
+    const cacheKey = `find:${userId}:${from.id}:${to.id}:${day}`;
     try {
       const [rides, plans] = await Promise.all([
         findRides(from, to, day, userId),
         findPlans(from, to, userId),
       ]);
       setResults({ rides, plans });
+      setSavedAt(null);
+      void writeCache(cacheKey, { rides, plans });
     } catch (e) {
-      setError(dataErrorMessage(e));
+      // With no connection, show the last results for this search, if any.
+      const cached = isNetworkError(e) ? await readCache<Results>(cacheKey) : null;
+      if (cached) {
+        const stillComing = cached.data.rides.filter((r) => new Date(r.departs_at) > new Date());
+        setResults({ ...cached.data, rides: stillComing });
+        setSavedAt(cached.savedAt);
+      } else {
+        setError(dataErrorMessage(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -82,6 +96,7 @@ export default function FindScreen() {
       <ErrorText>{error}</ErrorText>
       <PrimaryButton label="Search" onPress={handleSearch} busy={busy} />
       {busy && !results ? <ActivityIndicator color={colors.primary} /> : null}
+      <SavedNote savedAt={results ? savedAt : null} />
       {results ? <ResultList results={results} day={day} /> : null}
     </Screen>
   );
