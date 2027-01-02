@@ -4,9 +4,11 @@ export function makeAuth(overrides: Record<string, unknown> = {}) {
     isLoading: false,
     session: null,
     displayName: null,
+    ageGroup: 'adult',
     sendCode: jest.fn(async () => {}),
     verifyCode: jest.fn(async () => {}),
     saveName: jest.fn(async () => {}),
+    saveAgeGroup: jest.fn(async () => {}),
     signOut: jest.fn(async () => {}),
     ...overrides,
   };

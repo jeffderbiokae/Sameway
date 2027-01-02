@@ -58,6 +58,9 @@ test('signed-in users can call only the booking functions in public', async () =
       'get_ride_points',
       'join_ride_plan',
       'leave_ride_plan',
+      'my_guardian_status',
+      'set_age_group',
+      'verify_guardian_code',
     ],
   );
 });

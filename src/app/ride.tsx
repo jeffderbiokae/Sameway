@@ -1,6 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Share } from 'react-native';
 
 import { PrimaryButton, TextButton } from '@/components/buttons';
 import { Chips } from '@/components/chips';
@@ -20,6 +20,7 @@ import {
   newRequestId,
 } from '@/lib/rider';
 import { useOutbox } from '@/lib/outbox';
+import { notifyGuardian, tripShareText } from '@/lib/safety';
 import { formatDeparture } from '@/lib/time';
 import { useLoad } from '@/lib/use-load';
 import { colors } from '@/theme';
@@ -27,7 +28,7 @@ import { colors } from '@/theme';
 // One ride: book seats, or see your seat, the car and the exact points.
 export default function RideScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { session } = useAuth();
+  const { session, displayName, ageGroup } = useAuth();
   const userId = session?.user.id ?? '';
   const outbox = useOutbox();
 
@@ -36,7 +37,8 @@ export default function RideScreen() {
       const [ride, bookings] = await Promise.all([getRide(id), listMyBookings(userId)]);
       const booking = bookings.find((b) => b.ride?.id === id && b.status === 'confirmed') ?? null;
       if (!booking) return { ride, booking, car: null, points: null };
-      const [car, points] = await Promise.all([getCar(id), getRidePoints(id)]);
+      // Exact points show from 24 hours before the ride (SW007 before that).
+      const [car, points] = await Promise.all([getCar(id), getRidePoints(id).catch(() => null)]);
       return { ride, booking, car, points };
     },
     [id, userId, outbox.sentCount],
@@ -95,8 +97,10 @@ export default function RideScreen() {
     setBusy(true);
     const id_ = (requestId.current ??= newRequestId());
     try {
-      await bookSeat(ride!.id, seats, id_);
+      const made = await bookSeat(ride!.id, seats, id_);
       requestId.current = null;
+      // Riders under 18: SameWay texts their parent about the booking.
+      if (ageGroup === 'minor') void notifyGuardian(made.id);
       setJustBooked(true);
       info.reload();
     } catch (e) {
@@ -174,8 +178,30 @@ export default function RideScreen() {
               onPress={() => Linking.openURL(mapLink(points.origin_lat, points.origin_lng))}
             />
           ) : null}
+          {!points ? (
+            <Muted>The exact pickup point shows here from 24 hours before the ride.</Muted>
+          ) : null}
           <Muted>Pay the driver in cash or mobile money, as you agree.</Muted>
           <ErrorText>{error}</ErrorText>
+          <PrimaryButton
+            label="Share trip details"
+            onPress={() =>
+              Share.share({
+                message: tripShareText({
+                  riderName: displayName,
+                  driverName: ride.driver?.display_name ?? null,
+                  origin: ride.origin_name,
+                  destination: ride.destination_name,
+                  departsAt: ride.departs_at,
+                  car,
+                }),
+              })
+            }
+          />
+          <TextButton
+            label="Report a problem"
+            onPress={() => router.push({ pathname: '/safety', params: { rideId: ride.id } })}
+          />
           <TextButton label="Cancel my seat" onPress={confirmCancel} />
         </>
       ) : justBooked ? (
@@ -205,6 +231,9 @@ export default function RideScreen() {
             onToggle={pickSeats}
           />
           <ErrorText>{error}</ErrorText>
+          {ageGroup === 'minor' ? (
+            <TextButton label="Parent approval" onPress={() => router.push('/guardian')} />
+          ) : null}
           <PrimaryButton
             label={`Book for ${formatPrice(ride.price_per_seat_pesewas * seats)}`}
             onPress={handleBook}

@@ -364,6 +364,11 @@ test('exact start and end points are only for the driver and riders with a seat'
 
   await materialise(3);
   const [ride] = await ridesOf(plan.id);
+  // Riders get exact points from 24 hours before a ride (stage 7), so move
+  // this one close, whatever time of day the test runs.
+  await db.admin(`update public.rides set departs_at = now() + interval '2 hours' where id = $1`, [
+    ride.id,
+  ]);
   const ridePoints = await db.as(
     'authenticated',
     rider,

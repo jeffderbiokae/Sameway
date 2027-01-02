@@ -22,15 +22,23 @@ import { supabase } from '@/lib/supabase';
 
 export const NAME_MAX_LENGTH = 60;
 
+export type AgeGroup = 'adult' | 'minor';
+
 type AuthState = {
   /** True until the app knows whether someone is signed in. */
   isLoading: boolean;
   session: Session | null;
   /** The name others see. Empty until the person chooses one. Null if not loaded. */
   displayName: string | null;
+  /**
+   * 'adult' or 'minor' once the person has answered, null if they have not
+   * yet, undefined if it could not be loaded.
+   */
+  ageGroup: AgeGroup | null | undefined;
   sendCode: (phone: string) => Promise<void>;
   verifyCode: (phone: string, code: string) => Promise<void>;
   saveName: (name: string) => Promise<void>;
+  saveAgeGroup: (ageGroup: AgeGroup) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -46,12 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [retryCount, setRetryCount] = useState(0);
   // The last profile looked up, and for which sign-in. A name is null when
   // it could not be loaded.
-  const [profile, setProfile] = useState<{ key: string; displayName: string | null } | null>(null);
+  const [profile, setProfile] = useState<{
+    key: string;
+    displayName: string | null;
+    ageGroup?: AgeGroup | null;
+  } | null>(null);
 
   const userId = session?.user.id ?? null;
   const profileKey = userId ? `${userId}:${signInCount}` : null;
   const profileLoaded = profileKey !== null && profile?.key === profileKey;
   const displayName = profileLoaded ? profile.displayName : null;
+  const ageGroup = profileLoaded ? profile.ageGroup : undefined;
   const profileFailed = profileLoaded && profile.displayName === null;
 
   useEffect(() => {
@@ -89,16 +102,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId || !profileKey) return;
     let active = true;
-    const done = (name: string | null) => {
-      if (active) setProfile({ key: profileKey, displayName: name });
+    const done = (name: string | null, age?: AgeGroup | null) => {
+      if (active) setProfile({ key: profileKey, displayName: name, ageGroup: age });
     };
     supabase
       .from('profiles')
-      .select('display_name')
+      .select('display_name, age_group')
       .eq('id', userId)
       .maybeSingle()
       .then(
-        ({ data, error }) => done(error ? null : (data?.display_name ?? null)),
+        ({ data, error }) =>
+          error || !data ? done(null) : done(data.display_name ?? null, data.age_group ?? null),
         () => done(null),
       );
     return () => {
@@ -137,9 +151,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .update({ display_name: clean })
         .eq('id', userId);
       if (error) throw error;
-      if (profileKey) setProfile({ key: profileKey, displayName: clean });
+      if (profileKey) {
+        setProfile((last) => ({ key: profileKey, displayName: clean, ageGroup: last?.ageGroup }));
+      }
     },
     [userId, profileKey],
+  );
+
+  const saveAgeGroup = useCallback(
+    async (group: AgeGroup) => {
+      const { error } = await supabase.rpc('set_age_group', { p_age_group: group });
+      if (error) throw error;
+      if (profileKey) {
+        setProfile((last) => ({
+          key: profileKey,
+          displayName: last?.displayName ?? null,
+          ageGroup: group,
+        }));
+      }
+    },
+    [profileKey],
   );
 
   const signOut = useCallback(async () => {
@@ -153,8 +184,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isLoading = !sessionLoaded || (userId !== null && !profileLoaded);
 
   const value = useMemo(
-    () => ({ isLoading, session, displayName, sendCode, verifyCode, saveName, signOut }),
-    [isLoading, session, displayName, sendCode, verifyCode, saveName, signOut],
+    () => ({
+      isLoading,
+      session,
+      displayName,
+      ageGroup,
+      sendCode,
+      verifyCode,
+      saveName,
+      saveAgeGroup,
+      signOut,
+    }),
+    [
+      isLoading,
+      session,
+      displayName,
+      ageGroup,
+      sendCode,
+      verifyCode,
+      saveName,
+      saveAgeGroup,
+      signOut,
+    ],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

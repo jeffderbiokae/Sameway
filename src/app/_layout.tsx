@@ -22,7 +22,7 @@ export default function RootLayout() {
 // Which screens someone can open depends on whether they are signed in.
 // When that changes, Expo Router moves them to the first screen they may see.
 function RootNavigator() {
-  const { isLoading, session, displayName } = useAuth();
+  const { isLoading, session, displayName, ageGroup } = useAuth();
 
   if (isLoading) {
     return (
@@ -36,6 +36,9 @@ function RootNavigator() {
   // Only ask for a name when we know it is empty. If it could not be loaded
   // (no connection), go to the home screen instead.
   const needsName = signedIn && displayName === '';
+  // Then the age question, once. Skipped if it could not be loaded.
+  const needsAge = signedIn && !needsName && ageGroup === null;
+  const inApp = signedIn && !needsName && !needsAge;
 
   return (
     <OutboxProvider userId={session?.user.id ?? null} run={runOutboxAction}>
@@ -49,7 +52,10 @@ function RootNavigator() {
         <Stack.Protected guard={needsName}>
           <Stack.Screen name="name" />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn && !needsName}>
+        <Stack.Protected guard={needsAge}>
+          <Stack.Screen name="age" />
+        </Stack.Protected>
+        <Stack.Protected guard={inApp}>
           <Stack.Screen name="home" />
           <Stack.Screen name="find" options={{ headerShown: true, title: 'Find a ride' }} />
           <Stack.Screen name="ride" options={{ headerShown: true, title: 'Ride' }} />
@@ -58,6 +64,8 @@ function RootNavigator() {
           <Stack.Screen name="drive" options={{ headerShown: true, title: 'Drive' }} />
           <Stack.Screen name="add-car" options={{ headerShown: true, title: 'Add a car' }} />
           <Stack.Screen name="post-ride" options={{ headerShown: true, title: 'Post a ride' }} />
+          <Stack.Screen name="guardian" options={{ headerShown: true, title: 'Parent approval' }} />
+          <Stack.Screen name="safety" options={{ headerShown: true, title: 'Safety' }} />
         </Stack.Protected>
       </Stack>
     </OutboxProvider>

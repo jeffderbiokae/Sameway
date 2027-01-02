@@ -8,6 +8,12 @@ const MESSAGES: Record<string, string> = {
   SW002: 'Not enough seats left.',
   SW003: 'You already have a seat on this ride.',
   SW004: 'You cannot book your own ride.',
+  SW005:
+    'A parent or guardian must approve you before you can book. Open Parent approval on the home screen.',
+  SW006: 'Tell SameWay your age first. Sign out and in again to answer.',
+  SW007: 'The exact pickup point shows from 24 hours before the ride.',
+  SW008: 'Your age is already saved. Ask the SameWay team to change it.',
+  SW009: 'No code is waiting, or too many wrong codes. Send a new code.',
   '23505': 'That is already saved.',
   '42501': 'You are not allowed to do that.',
   P0002: 'That could not be found. It may have been cancelled.',
