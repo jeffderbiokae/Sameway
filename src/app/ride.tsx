@@ -5,9 +5,10 @@ import { ActivityIndicator, Alert, Linking } from 'react-native';
 import { PrimaryButton, TextButton } from '@/components/buttons';
 import { Chips } from '@/components/chips';
 import { Body, ErrorText, Heading, Muted, Subheading } from '@/components/form-text';
+import { SavedNote } from '@/components/saved-note';
 import { Screen } from '@/components/screen';
 import { useAuth } from '@/lib/auth';
-import { dataErrorMessage } from '@/lib/errors';
+import { dataErrorMessage, isNetworkError } from '@/lib/errors';
 import { formatPrice } from '@/lib/money';
 import {
   bookSeat,
@@ -18,6 +19,7 @@ import {
   listMyBookings,
   newRequestId,
 } from '@/lib/rider';
+import { useOutbox } from '@/lib/outbox';
 import { formatDeparture } from '@/lib/time';
 import { useLoad } from '@/lib/use-load';
 import { colors } from '@/theme';
@@ -27,14 +29,19 @@ export default function RideScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const userId = session?.user.id ?? '';
+  const outbox = useOutbox();
 
-  const info = useLoad(async () => {
-    const [ride, bookings] = await Promise.all([getRide(id), listMyBookings(userId)]);
-    const booking = bookings.find((b) => b.ride?.id === id && b.status === 'confirmed') ?? null;
-    if (!booking) return { ride, booking, car: null, points: null };
-    const [car, points] = await Promise.all([getCar(id), getRidePoints(id)]);
-    return { ride, booking, car, points };
-  }, [id, userId]);
+  const info = useLoad(
+    async () => {
+      const [ride, bookings] = await Promise.all([getRide(id), listMyBookings(userId)]);
+      const booking = bookings.find((b) => b.ride?.id === id && b.status === 'confirmed') ?? null;
+      if (!booking) return { ride, booking, car: null, points: null };
+      const [car, points] = await Promise.all([getCar(id), getRidePoints(id)]);
+      return { ride, booking, car, points };
+    },
+    [id, userId, outbox.sentCount],
+    { cacheKey: `ride:${userId}:${id}` },
+  );
 
   const [seats, setSeats] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -77,18 +84,35 @@ export default function RideScreen() {
     );
   }
   const left = ride.seats_offered - ride.seats_booked;
+  const waiting = outbox.pending.find(
+    (p) =>
+      (p.action.kind === 'book' && p.action.rideId === ride.id) ||
+      (p.action.kind === 'cancel' && p.action.bookingId === booking?.id),
+  );
 
   async function handleBook() {
     setError(null);
     setBusy(true);
-    requestId.current ??= newRequestId();
+    const id_ = (requestId.current ??= newRequestId());
     try {
-      await bookSeat(ride!.id, seats, requestId.current);
+      await bookSeat(ride!.id, seats, id_);
       requestId.current = null;
       setJustBooked(true);
       info.reload();
     } catch (e) {
-      setError(dataErrorMessage(e));
+      if (isNetworkError(e)) {
+        // Send it again, with the same id, once the connection is back.
+        await outbox.add({
+          kind: 'book',
+          rideId: ride!.id,
+          seats,
+          requestId: id_,
+          label: `${seats} ${seats === 1 ? 'seat' : 'seats'}, ${ride!.origin_name} to ${ride!.destination_name}, ${formatDeparture(ride!.departs_at)}`,
+        });
+        requestId.current = null;
+      } else {
+        setError(dataErrorMessage(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -106,7 +130,15 @@ export default function RideScreen() {
             await cancelBooking(booking!.id);
             info.reload();
           } catch (e) {
-            setError(dataErrorMessage(e));
+            if (isNetworkError(e)) {
+              await outbox.add({
+                kind: 'cancel',
+                bookingId: booking!.id,
+                label: `Cancel seat, ${ride!.origin_name} to ${ride!.destination_name}, ${formatDeparture(ride!.departs_at)}`,
+              });
+            } else {
+              setError(dataErrorMessage(e));
+            }
           }
         },
       },
@@ -118,7 +150,17 @@ export default function RideScreen() {
       <Heading>{`${ride.origin_name} to ${ride.destination_name}`}</Heading>
       <Body>{formatDeparture(ride.departs_at)}</Body>
       <Muted>{`Driver: ${ride.driver?.display_name ?? 'Driver'} · ${formatPrice(ride.price_per_seat_pesewas)} a seat`}</Muted>
-      {booking ? (
+      <SavedNote savedAt={info.savedAt} />
+      {waiting ? (
+        <>
+          <Subheading>Waiting for a connection</Subheading>
+          <Body>
+            {waiting.action.kind === 'book'
+              ? 'Your booking is saved on this phone. It is sent as soon as you are back online, and you will see your seat here.'
+              : 'Your cancellation is saved on this phone. It is sent as soon as you are back online.'}
+          </Body>
+        </>
+      ) : booking ? (
         <>
           <Subheading>
             {booking.seats > 1 ? `You have ${booking.seats} seats` : 'You have a seat'}

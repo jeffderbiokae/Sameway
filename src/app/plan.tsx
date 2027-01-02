@@ -16,7 +16,7 @@ import { colors } from '@/theme';
 // A driver's regular ride: take the same seat on the days you travel.
 export default function PlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const plan = useLoad(() => getPlan(id), [id]);
+  const plan = useLoad(() => getPlan(id), [id], { cacheKey: `plan:${id}` });
   const [days, setDays] = useState<Weekday[] | null>(null);
   const [seats, setSeats] = useState(1);
   const [error, setError] = useState<string | null>(null);

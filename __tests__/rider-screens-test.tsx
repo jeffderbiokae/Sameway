@@ -33,6 +33,15 @@ jest.mock('@/lib/rider', () => ({
   newRequestId: jest.fn(),
 }));
 
+const mockOutbox = {
+  pending: [] as unknown[],
+  failures: [] as unknown[],
+  add: jest.fn(async () => {}),
+  dismissFailure: jest.fn(),
+  sentCount: 0,
+};
+jest.mock('@/lib/outbox', () => ({ useOutbox: () => mockOutbox }));
+
 const mockAuth = makeAuth({ session: { user: { id: 'u1', phone: '233241234567' } } });
 jest.mock('@/lib/auth', () => ({
   ...jest.requireActual('@/lib/auth'),
@@ -119,25 +128,37 @@ describe('<RideScreen />', () => {
     mockParams = { id: 'r1' };
   });
 
-  test('books seats with one request id, even when pressed again after an error', async () => {
+  test('books seats; a dropped connection saves the booking to send later with the same id', async () => {
     r.getRide.mockResolvedValue(RIDE);
     r.bookSeat.mockRejectedValueOnce(new TypeError('Network request failed'));
-    r.bookSeat.mockResolvedValueOnce({ id: 'b1' });
     await render(<RideScreen />);
     await fireEvent.press(await screen.findByRole('radio', { name: '2' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Book for GH₵30' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/No connection/);
-    await fireEvent.press(screen.getByRole('button', { name: 'Book for GH₵30' }));
+    await waitFor(() =>
+      expect(mockOutbox.add).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'book', rideId: 'r1', seats: 2, requestId: 'req-1' }),
+      ),
+    );
+    expect(r.bookSeat).toHaveBeenCalledWith('r1', 2, 'req-1');
+  });
+
+  test('pressing again after a refusal sends the same request id', async () => {
+    r.getRide.mockResolvedValue(RIDE);
+    r.bookSeat.mockRejectedValueOnce({ code: 'XX000', message: 'server hiccup' });
+    r.bookSeat.mockResolvedValueOnce({ id: 'b1' });
+    await render(<RideScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Book for GH₵15' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Something went wrong/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Book for GH₵15' }));
     await waitFor(() => expect(r.bookSeat).toHaveBeenCalledTimes(2));
-    expect(r.bookSeat).toHaveBeenNthCalledWith(1, 'r1', 2, 'req-1');
-    expect(r.bookSeat).toHaveBeenNthCalledWith(2, 'r1', 2, 'req-1');
-    expect(r.newRequestId).toHaveBeenCalledTimes(1);
+    expect(r.bookSeat).toHaveBeenNthCalledWith(2, 'r1', 1, 'req-1');
+    expect(mockOutbox.add).not.toHaveBeenCalled();
   });
 
   test('a new seat count is a new request, and the form goes away once booked', async () => {
     r.getRide.mockResolvedValue(RIDE);
     r.newRequestId.mockReturnValueOnce('req-1').mockReturnValueOnce('req-2');
-    r.bookSeat.mockRejectedValueOnce(new TypeError('Network request failed'));
+    r.bookSeat.mockRejectedValueOnce({ code: 'SW002' });
     r.bookSeat.mockResolvedValueOnce({ id: 'b1' });
     // The reload after booking never finishes, like a very slow connection.
     await render(<RideScreen />);

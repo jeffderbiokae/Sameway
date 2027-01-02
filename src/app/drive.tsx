@@ -6,6 +6,7 @@ import { Card } from '@/components/card';
 import { PrimaryButton, TextButton } from '@/components/buttons';
 import { Field } from '@/components/field';
 import { Body, ErrorText, Heading, Muted, Subheading } from '@/components/form-text';
+import { SavedNote } from '@/components/saved-note';
 import { Screen } from '@/components/screen';
 import { useAuth } from '@/lib/auth';
 import {
@@ -33,18 +34,24 @@ export default function DriveScreen() {
   const { session } = useAuth();
   const userId = session?.user.id ?? '';
 
-  const status = useLoad(() => getDriverStatus(userId), [userId]);
+  const status = useLoad(() => getDriverStatus(userId), [userId], {
+    cacheKey: `driver-status:${userId}`,
+  });
   const approved = status.data?.approved === true;
-  const work = useLoad(async () => {
-    if (!approved) return null;
-    const [cars, rides, plans] = await Promise.all([
-      listMyVehicles(userId),
-      listMyRides(userId),
-      listMyPlans(userId),
-    ]);
-    const riders = await listRidersOnRides(rides.map((r) => r.id));
-    return { cars, rides, plans, riders };
-  }, [userId, approved]);
+  const work = useLoad(
+    async () => {
+      if (!approved) return null;
+      const [cars, rides, plans] = await Promise.all([
+        listMyVehicles(userId),
+        listMyRides(userId),
+        listMyPlans(userId),
+      ]);
+      const riders = await listRidersOnRides(rides.map((r) => r.id));
+      return { cars, rides, plans, riders };
+    },
+    [userId, approved],
+    { cacheKey: `drive:${userId}` },
+  );
 
   // Load again when coming back from "Add a car" or "Post a ride" (not on
   // the first visit, which already loads).
@@ -75,6 +82,7 @@ export default function DriveScreen() {
   return (
     <Screen>
       <Heading>Your driving</Heading>
+      <SavedNote savedAt={work.savedAt} />
       {work.error ? <ErrorText>{dataErrorMessage(work.error)}</ErrorText> : null}
       {!data ? (
         <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" />

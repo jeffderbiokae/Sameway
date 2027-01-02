@@ -5,11 +5,13 @@ import { ActivityIndicator, Alert } from 'react-native';
 import { Card } from '@/components/card';
 import { PrimaryButton, TextButton } from '@/components/buttons';
 import { Body, ErrorText, Heading, Muted, Subheading } from '@/components/form-text';
+import { SavedNote } from '@/components/saved-note';
 import { Screen } from '@/components/screen';
 import { useAuth } from '@/lib/auth';
 import { dataErrorMessage } from '@/lib/errors';
 import { formatPrice } from '@/lib/money';
 import { leavePlan, listMyBookings, listMyRegularSeats, type MyRegularSeat } from '@/lib/rider';
+import { useOutbox } from '@/lib/outbox';
 import { formatDeparture, formatWeekdays } from '@/lib/time';
 import { useLoad } from '@/lib/use-load';
 import { colors } from '@/theme';
@@ -18,13 +20,18 @@ import { colors } from '@/theme';
 export default function TripsScreen() {
   const { session } = useAuth();
   const userId = session?.user.id ?? '';
-  const trips = useLoad(async () => {
-    const [bookings, regular] = await Promise.all([
-      listMyBookings(userId),
-      listMyRegularSeats(userId),
-    ]);
-    return { bookings, regular };
-  }, [userId]);
+  const outbox = useOutbox();
+  const trips = useLoad(
+    async () => {
+      const [bookings, regular] = await Promise.all([
+        listMyBookings(userId),
+        listMyRegularSeats(userId),
+      ]);
+      return { bookings, regular };
+    },
+    [userId, outbox.sentCount],
+    { cacheKey: `trips:${userId}` },
+  );
   const [error, setError] = useState<string | null>(null);
 
   const reload = trips.reload;
@@ -75,8 +82,21 @@ export default function TripsScreen() {
   return (
     <Screen>
       <Heading>My trips</Heading>
+      <SavedNote savedAt={trips.savedAt} />
       <ErrorText>{error}</ErrorText>
-      {coming.length === 0 ? (
+      {outbox.failures.map((f) => (
+        <Card key={f.id}>
+          <ErrorText>{`${f.label}: ${f.message}`}</ErrorText>
+          <TextButton label="OK" onPress={() => outbox.dismissFailure(f.id)} />
+        </Card>
+      ))}
+      {outbox.pending.map((p) => (
+        <Card key={p.id}>
+          <Body>{p.action.label}</Body>
+          <Muted>Waiting for a connection. It is sent by itself.</Muted>
+        </Card>
+      ))}
+      {coming.length === 0 && outbox.pending.length === 0 ? (
         <>
           <Body>No trips yet.</Body>
           <PrimaryButton label="Find a ride" onPress={() => router.push('/find')} />

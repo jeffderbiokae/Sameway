@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { clearCache } from '@/lib/cache';
+import { clearOutbox } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
 
 // Who is signed in, shared with every screen.
@@ -138,6 +140,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     // "local" signs out this phone only, and works with no connection.
     await supabase.auth.signOut({ scope: 'local' });
+    // Saved trips and unsent bookings belong to this person only. Phones
+    // are often shared, so nothing is left for the next person.
+    await Promise.all([clearCache(), clearOutbox()]);
   }, []);
 
   const isLoading = !sessionLoaded || (userId !== null && !profileLoaded);
