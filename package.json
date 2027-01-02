@@ -54,5 +54,8 @@
       "/supabase/",
       "/__tests__/support/"
     ]
+  },
+  "overrides": {
+    "parse5": "^8.1.1"
   }
 }
