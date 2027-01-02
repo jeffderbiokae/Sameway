@@ -26,6 +26,10 @@ import { onReconnect } from '@/lib/network';
 const STORAGE_KEY = 'sameway-outbox:v1';
 // Keep trying for a day at most; after that a ride has left anyway.
 const MAX_AGE_MS = 24 * 3_600_000;
+// While anything waits, try again this often. A weak signal can fail a
+// request while the phone still says it is online, so a reconnect alone
+// is not enough to wake the outbox.
+export const RETRY_EVERY_MS = 20_000;
 
 export type OutboxAction =
   | { kind: 'book'; rideId: string; seats: number; requestId: string; label: string }
@@ -128,6 +132,12 @@ export function OutboxProvider({
   const [sentCount, setSentCount] = useState(0);
   const busy = useRef(false);
   const items = useRef<OutboxItem[]>([]);
+  // The person the outbox currently belongs to. A send that finishes after
+  // sign-out must not write the last person's items back.
+  const owner = useRef(userId);
+  useEffect(() => {
+    owner.current = userId;
+  }, [userId]);
 
   const flush = useCallback(async () => {
     if (!userId || busy.current) return;
@@ -135,6 +145,7 @@ export function OutboxProvider({
     try {
       const batch = items.current;
       const result = await flushItems(batch, run, userId);
+      if (owner.current !== userId) return;
       // Remove what was sent or refused; keep anything added meanwhile.
       const keep = new Set(result.left.map((i) => i.id));
       const done = new Set(batch.filter((i) => !keep.has(i.id)).map((i) => i.id));
@@ -161,6 +172,13 @@ export function OutboxProvider({
       active = false;
     };
   }, [userId, flush]);
+
+  const waiting = pending.length > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => void flush(), RETRY_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [waiting, flush]);
 
   useEffect(() => {
     const stopNet = onReconnect(() => void flush());

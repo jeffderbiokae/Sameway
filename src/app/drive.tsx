@@ -50,7 +50,8 @@ export default function DriveScreen() {
       return { cars, rides, plans, riders };
     },
     [userId, approved],
-    { cacheKey: `drive:${userId}` },
+    // Only approved drivers have anything to save.
+    { cacheKey: approved ? `drive:${userId}` : undefined },
   );
 
   // Load again when coming back from "Add a car" or "Post a ride" (not on
@@ -65,7 +66,8 @@ export default function DriveScreen() {
   );
 
   if (status.loading && !status.data) return <Loading />;
-  if (status.error || !status.data) {
+  // With no connection but a saved copy, carry on with the saved copy.
+  if (!status.data) {
     return (
       <Screen>
         <ErrorText>{dataErrorMessage(status.error)}</ErrorText>

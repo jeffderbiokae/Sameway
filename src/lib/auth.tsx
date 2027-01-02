@@ -71,6 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
         setSignInCount((count) => count + 1);
       }
+      // Also when Supabase signs someone out by itself (for example an
+      // expired sign-in): leave nothing of theirs on the phone.
+      if (event === 'SIGNED_OUT') {
+        void Promise.all([clearCache(), clearOutbox()]);
+      }
       setSession(newSession);
       setSessionLoaded(true);
     });

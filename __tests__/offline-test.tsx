@@ -126,3 +126,42 @@ describe('useLoad with a saved copy', () => {
     await waitFor(async () => expect((await readCache('k'))?.data).toBe('new trips'));
   });
 });
+
+describe('<OutboxProvider />', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { OutboxProvider, useOutbox, RETRY_EVERY_MS } = require('@/lib/outbox');
+
+  function AddButton() {
+    const outbox = useOutbox();
+    return (
+      <Text
+        onPress={() => outbox.add({ kind: 'cancel', bookingId: 'b1', label: 'Cancel seat' })}
+      >{`waiting:${outbox.pending.length}`}</Text>
+    );
+  }
+
+  test('tries again on a timer while the phone still says it is online', async () => {
+    jest.useFakeTimers();
+    const run = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Network request timed out'))
+      .mockResolvedValue(undefined);
+    await render(
+      <OutboxProvider userId="u1" run={run}>
+        <AddButton />
+      </OutboxProvider>,
+    );
+    const { fireEvent } = jest.requireActual('@testing-library/react-native');
+    await fireEvent.press(await screen.findByText('waiting:0'));
+    expect(await screen.findByText('waiting:1')).toBeOnTheScreen();
+    await act(async () => {
+      jest.advanceTimersByTime(RETRY_EVERY_MS);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(RETRY_EVERY_MS);
+    });
+    expect(await screen.findByText('waiting:0')).toBeOnTheScreen();
+    expect(run).toHaveBeenCalledTimes(2);
+    jest.useRealTimers();
+  });
+});

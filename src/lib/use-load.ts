@@ -49,7 +49,7 @@ export function useLoad<T>(
         fresh = true;
         if (!active) return;
         setResult({ key, data, error: null, savedAt: null });
-        if (cacheKey) void writeCache(cacheKey, data);
+        if (cacheKey && data != null) void writeCache(cacheKey, data);
       },
       async (error: unknown) => {
         fresh = true;
